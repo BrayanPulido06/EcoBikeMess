@@ -494,7 +494,7 @@ $remitente_data = [
                                     <label class="flex-toggle" for="destinatario_es_flex">
                                         <input type="checkbox" id="destinatario_es_flex" name="destinatario_es_flex" value="1">
                                         <span class="flex-toggle-box">✓</span>
-                                        <span class="flex-toggle-text">Marca esta opción si el paquete es de Mercado Libre Flex. Se marcará entrega el mismo día (+$2.000).</span>
+                                        <span class="flex-toggle-text">Marca esta opción si el paquete es de Mercado Libre Flex.</span>
                                     </label>
                                     <span class="error-message"></span>
                                 </div>

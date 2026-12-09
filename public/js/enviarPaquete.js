@@ -159,15 +159,29 @@ document.addEventListener('DOMContentLoaded', function() {
     const sincronizarMismoDiaPorFlex = (flexActivo) => {
         if (!envioMismoDiaCheckbox) return;
 
+        if (isMensajeroFixedCostMode()) {
+            envioMismoDiaCheckbox.disabled = false;
+            envioMismoDiaCheckbox.removeAttribute('title');
+            calcularCostoAutomatico();
+            return;
+        }
+
         if (flexActivo) {
             if (!flexFijaMismoDia) {
                 flexMismoDiaAnterior = envioMismoDiaCheckbox.checked;
                 flexFijaMismoDia = true;
             }
             envioMismoDiaCheckbox.checked = true;
+            envioMismoDiaCheckbox.disabled = true;
+            envioMismoDiaCheckbox.title = 'La entrega el mismo día es obligatoria para paquetes Flex.';
         } else if (flexFijaMismoDia) {
             envioMismoDiaCheckbox.checked = flexMismoDiaAnterior;
             flexFijaMismoDia = false;
+            envioMismoDiaCheckbox.disabled = false;
+            envioMismoDiaCheckbox.removeAttribute('title');
+        } else {
+            envioMismoDiaCheckbox.disabled = false;
+            envioMismoDiaCheckbox.removeAttribute('title');
         }
 
         calcularCostoAutomatico();
@@ -558,7 +572,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const chkCambios = document.getElementById('recoger_cambios');
                     const chkEmbalaje = document.getElementById('embalaje');
                     if (chkMismoDia) chkMismoDia.checked = mismoDia;
-                    if (isFlexModeEnabled() && chkMismoDia) chkMismoDia.checked = true;
+                    if (isFlexModeEnabled() && !isMensajeroFixedCostMode() && chkMismoDia) chkMismoDia.checked = true;
                     if (chkZona) chkZona.checked = zonaPeriferica;
                     if (chkCambios) chkCambios.checked = recogerCambios;
                     if (chkEmbalaje) chkEmbalaje.checked = embalaje;
@@ -626,7 +640,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const dimensionesVal = normalizeDimensiones(getStructuredValue(10, getValue('dimensiones')));
             const destinatarioTelefono = getStructuredValue(5, getValue('num destinatario') || getValue('telefono') || getValue('celular') || getValue('movil'));
             const esPaqueteFlex = String(destinatarioTelefono || '').trim().toLowerCase() === 'flex';
-            const mismoDia = esPaqueteFlex || parseSiNo(getStructuredValue(11, getValue('mismo dia') || getValue('envio mismo dia')));
+            const mismoDia = (esPaqueteFlex && !isMensajeroFixedCostMode()) || parseSiNo(getStructuredValue(11, getValue('mismo dia') || getValue('envio mismo dia')));
             const zonaPeriferica = parseSiNo(getStructuredValue(12, getValue('zona periferica')));
             const recogerCambios = parseSiNo(getStructuredValue(13, getValue('recoger cambios')));
             const sumarEnvio = parseSiNo(getStructuredValue(14, getValue('sumar envio')));
@@ -1289,7 +1303,7 @@ Recaudo: ${item.valor_recaudo > 0 ? '$' + item.valor_recaudo : 'No aplica'}
     const dimensionesInput = document.getElementById('dimensiones_paquete');
 
     if (mismoDiaInput) mismoDiaInput.addEventListener('change', () => {
-        if (isFlexModeEnabled() && !mismoDiaInput.checked) {
+        if (!isMensajeroFixedCostMode() && isFlexModeEnabled() && !mismoDiaInput.checked) {
             mismoDiaInput.checked = true;
             return;
         }
