@@ -23,7 +23,7 @@ if (!isset($_SESSION['user_id']) || (($_SESSION['user_role'] ?? '') !== 'admin' 
     <link rel="icon" href="../../public/img/Logo_Negro_Transparente.png" type="image/png">
     <link rel="stylesheet" href="../../public/css/clienteSidebar.css">
     <link rel="stylesheet" href="../../public/css/clienteNavbar.css">
-    <link rel="stylesheet" href="../../public/css/paquetesAdmin.css?v=20260922-1">
+    <link rel="stylesheet" href="../../public/css/paquetesAdmin.css?v=20261209-1">
     <link rel="stylesheet" href="../../public/css/responsive.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
@@ -376,25 +376,25 @@ if (!isset($_SESSION['user_id']) || (($_SESSION['user_role'] ?? '') !== 'admin' 
                     <thead>
                         <tr>
                             <th title="Checklist de control"></th>
-                            <th>N°</th>
+                            <th><span class="column-heading">N° <button type="button" class="column-visibility-toggle" data-column-toggle="2" aria-label="Ocultar columna N°" title="Ocultar columna N°"></button></span></th>
                             <th><input type="checkbox" id="selectAll"></th>
-                            <th>Acciones</th>
-                            <th class="sortable" data-column="fecha">Fecha/Hora <span class="sort-icon">↕</span></th>
-                            <th>Remitente</th>
-                            <th>Nombre</th>
-                            <th>Destinatario</th>
-                            <th>Dirección Entrega</th>
-                            <th>Mjs Recolección</th>
-                            <th>Estado Recolección</th>
-                            <th>Mjs Entrega</th>
-                            <th>Estado Entrega</th>
-                            <th>Recaudo</th>
-                            <th>Recaudo Real</th>
-                            <th>Cambios</th>
-                            <th>Valor Envío Agregado</th>
-                            <th>Pago mjs</th>
-                            <th class="sortable" data-column="guia">N° Guía <span class="sort-icon">↕</span></th>
-                            <th>Acciones 2</th>
+                            <th><span class="column-heading">Acciones <button type="button" class="column-visibility-toggle" data-column-toggle="4" aria-label="Ocultar columna Acciones" title="Ocultar columna Acciones"></button></span></th>
+                            <th class="sortable" data-column="fecha"><span class="column-heading">Fecha/Hora <button type="button" class="column-visibility-toggle" data-column-toggle="5" aria-label="Ocultar columna Fecha/Hora" title="Ocultar columna Fecha/Hora"></button><span class="sort-icon">↕</span></span></th>
+                            <th><span class="column-heading">Remitente <button type="button" class="column-visibility-toggle" data-column-toggle="6" aria-label="Ocultar columna Remitente" title="Ocultar columna Remitente"></button></span></th>
+                            <th><span class="column-heading">Nombre <button type="button" class="column-visibility-toggle" data-column-toggle="7" aria-label="Ocultar columna Nombre" title="Ocultar columna Nombre"></button></span></th>
+                            <th><span class="column-heading">Destinatario <button type="button" class="column-visibility-toggle" data-column-toggle="8" aria-label="Ocultar columna Destinatario" title="Ocultar columna Destinatario"></button></span></th>
+                            <th><span class="column-heading">Dirección Entrega <button type="button" class="column-visibility-toggle" data-column-toggle="9" aria-label="Ocultar columna Dirección Entrega" title="Ocultar columna Dirección Entrega"></button></span></th>
+                            <th><span class="column-heading">Mjs Recolección <button type="button" class="column-visibility-toggle" data-column-toggle="10" aria-label="Ocultar columna Mjs Recolección" title="Ocultar columna Mjs Recolección"></button></span></th>
+                            <th><span class="column-heading">Estado Recolección <button type="button" class="column-visibility-toggle" data-column-toggle="11" aria-label="Ocultar columna Estado Recolección" title="Ocultar columna Estado Recolección"></button></span></th>
+                            <th><span class="column-heading">Mjs Entrega <button type="button" class="column-visibility-toggle" data-column-toggle="12" aria-label="Ocultar columna Mjs Entrega" title="Ocultar columna Mjs Entrega"></button></span></th>
+                            <th><span class="column-heading">Estado Entrega <button type="button" class="column-visibility-toggle" data-column-toggle="13" aria-label="Ocultar columna Estado Entrega" title="Ocultar columna Estado Entrega"></button></span></th>
+                            <th><span class="column-heading">Recaudo <button type="button" class="column-visibility-toggle" data-column-toggle="14" aria-label="Ocultar columna Recaudo" title="Ocultar columna Recaudo"></button></span></th>
+                            <th><span class="column-heading">Recaudo Real <button type="button" class="column-visibility-toggle" data-column-toggle="15" aria-label="Ocultar columna Recaudo Real" title="Ocultar columna Recaudo Real"></button></span></th>
+                            <th><span class="column-heading">Cambios <button type="button" class="column-visibility-toggle" data-column-toggle="16" aria-label="Ocultar columna Cambios" title="Ocultar columna Cambios"></button></span></th>
+                            <th><span class="column-heading">Valor Envío Agregado <button type="button" class="column-visibility-toggle" data-column-toggle="17" aria-label="Ocultar columna Valor Envío Agregado" title="Ocultar columna Valor Envío Agregado"></button></span></th>
+                            <th><span class="column-heading">Pago mjs <button type="button" class="column-visibility-toggle" data-column-toggle="18" aria-label="Ocultar columna Pago mjs" title="Ocultar columna Pago mjs"></button></span></th>
+                            <th class="sortable" data-column="guia"><span class="column-heading">N° Guía <button type="button" class="column-visibility-toggle" data-column-toggle="19" aria-label="Ocultar columna N° Guía" title="Ocultar columna N° Guía"></button><span class="sort-icon">↕</span></span></th>
+                            <th><span class="column-heading">Acciones 2 <button type="button" class="column-visibility-toggle" data-column-toggle="20" aria-label="Ocultar columna Acciones 2" title="Ocultar columna Acciones 2"></button></span></th>
                         </tr>
                     </thead>
                     <tbody id="tablaPaquetesBody">

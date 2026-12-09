@@ -230,7 +230,72 @@ document.addEventListener('DOMContentLoaded', function() {
     const filtroMensajeroInput = document.getElementById('filtroMensajeroInput');
     const filtroMensajeroOpciones = document.getElementById('filtroMensajeroOpciones');
     const resultLimitSelect = document.getElementById('resultLimit');
+    const tablaPaquetes = document.getElementById('tablaPaquetes');
+    const hiddenPackageColumns = new Set();
+    try {
+        const savedColumns = JSON.parse(localStorage.getItem('paquetesAdminHiddenColumns') || '[]');
+        savedColumns.forEach((column) => hiddenPackageColumns.add(String(column)));
+    } catch (error) {
+        console.warn('No se pudieron cargar las columnas ocultas guardadas.', error);
+    }
     let eliminandoPaquetesSeleccionados = false;
+
+    function iconoVisibilidadColumna(oculta) {
+        return oculta
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A11.2 11.2 0 0112 5c5.2 0 8.8 4.5 10 7-.4.9-1.3 2.2-2.6 3.4M6.2 6.2C3.8 7.7 2.5 10 2 12c.5 1.3 1.7 3.1 3.6 4.7A10.5 10.5 0 0012 19c1 0 2-.2 2.9-.5"/></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    }
+
+    function actualizarBotonesVisibilidadColumnas() {
+        if (!tablaPaquetes) return;
+        tablaPaquetes.querySelectorAll('[data-column-toggle]').forEach((button) => {
+            const column = button.dataset.columnToggle;
+            const oculta = hiddenPackageColumns.has(column);
+            const titulo = button.closest('th')?.querySelector('.column-heading')?.childNodes[0]?.textContent?.trim() || 'columna';
+            const accion = oculta ? 'Mostrar' : 'Ocultar';
+            button.innerHTML = iconoVisibilidadColumna(oculta);
+            button.setAttribute('aria-label', `${accion} columna ${titulo}`);
+            button.title = `${accion} columna ${titulo}`;
+        });
+    }
+
+    function aplicarVisibilidadColumnas() {
+        if (!tablaPaquetes) return;
+        tablaPaquetes.querySelectorAll('tr').forEach((row) => {
+            row.querySelectorAll(':scope > *').forEach((cell, index) => {
+                if (cell.colSpan > 1) {
+                    cell.classList.remove('column-hidden');
+                    return;
+                }
+                const oculta = hiddenPackageColumns.has(String(index + 1));
+                if (cell.tagName === 'TH') {
+                    cell.classList.toggle('column-data-hidden', oculta);
+                } else {
+                    cell.classList.toggle('column-hidden', oculta);
+                }
+            });
+        });
+        actualizarBotonesVisibilidadColumnas();
+    }
+
+    tablaPaquetes?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-column-toggle]');
+        if (!button) return;
+        event.stopPropagation();
+        const column = button.dataset.columnToggle;
+        if (hiddenPackageColumns.has(column)) {
+            hiddenPackageColumns.delete(column);
+        } else {
+            hiddenPackageColumns.add(column);
+        }
+        try {
+            localStorage.setItem('paquetesAdminHiddenColumns', JSON.stringify([...hiddenPackageColumns]));
+        } catch (error) {
+            console.warn('No se pudieron guardar las columnas ocultas.', error);
+        }
+        aplicarVisibilidadColumnas();
+    }, true);
+    aplicarVisibilidadColumnas();
     
     // Referencias a los filtros (Asegúrate de que los IDs en tu HTML coincidan)
     const inputs = {
@@ -613,6 +678,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         tableBody.innerHTML = html;
+        aplicarVisibilidadColumnas();
         sincronizarFilasSeleccionadas();
     }
 

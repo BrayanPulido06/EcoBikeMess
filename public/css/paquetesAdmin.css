@@ -352,6 +352,53 @@ table {
     white-space: nowrap;
 }
 
+#tablaPaquetes .column-hidden {
+    display: none;
+}
+
+#tablaPaquetes th.column-data-hidden .column-heading > :not(.column-visibility-toggle) {
+    display: none;
+}
+
+#tablaPaquetes .column-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+#tablaPaquetes .column-visibility-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+#tablaPaquetes .column-visibility-toggle:hover,
+#tablaPaquetes .column-visibility-toggle:focus-visible {
+    background: #e8eef5;
+    color: #1f2937;
+    outline: none;
+}
+
+#tablaPaquetes .column-visibility-toggle svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
 #tablaPaquetes th:nth-child(1),
 #tablaPaquetes td:nth-child(1) {
     width: 56px;
