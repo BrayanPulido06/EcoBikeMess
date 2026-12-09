@@ -352,12 +352,11 @@ table {
     white-space: nowrap;
 }
 
-#tablaPaquetes .column-hidden {
-    display: none;
-}
-
-#tablaPaquetes th.column-data-hidden .column-heading > :not(.column-visibility-toggle) {
-    display: none;
+#tablaPaquetes td.column-content-collapsed {
+    width: 1px;
+    min-width: 0;
+    padding-right: 6px;
+    padding-left: 6px;
 }
 
 #tablaPaquetes .column-heading {

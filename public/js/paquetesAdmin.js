@@ -264,14 +264,23 @@ document.addEventListener('DOMContentLoaded', function() {
         tablaPaquetes.querySelectorAll('tr').forEach((row) => {
             row.querySelectorAll(':scope > *').forEach((cell, index) => {
                 if (cell.colSpan > 1) {
-                    cell.classList.remove('column-hidden');
                     return;
                 }
                 const oculta = hiddenPackageColumns.has(String(index + 1));
                 if (cell.tagName === 'TH') {
                     cell.classList.toggle('column-data-hidden', oculta);
                 } else {
-                    cell.classList.toggle('column-hidden', oculta);
+                    if (oculta) {
+                        if (!cell.hasAttribute('data-collapsed-html')) {
+                            cell.dataset.collapsedHtml = cell.innerHTML;
+                        }
+                        cell.innerHTML = '';
+                        cell.classList.add('column-content-collapsed');
+                    } else if (cell.hasAttribute('data-collapsed-html')) {
+                        cell.innerHTML = cell.dataset.collapsedHtml;
+                        delete cell.dataset.collapsedHtml;
+                        cell.classList.remove('column-content-collapsed');
+                    }
                 }
             });
         });
