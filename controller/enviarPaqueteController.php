@@ -35,6 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $datos['tiene_cambios'] = isset($_POST['recoger_cambios']) ? 1 : 0;
         $datos['embalaje'] = isset($_POST['embalaje']) ? 1 : 0;
         $datos['envio_destinatario'] = $_POST['envio_destinatario'] ?? 'no';
+        $esPaqueteFlex = isset($_POST['destinatario_es_flex'])
+            || strtolower(trim((string) ($datos['destinatario_telefono'] ?? ''))) === 'flex';
+        $datos['envio_mismo_dia'] = ($esPaqueteFlex || isset($_POST['envio_mismo_dia'])) ? 1 : 0;
 
         $dimensionesMap = [
             '0' => 'Menor o igual a 20 x 20 cm',
@@ -50,6 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $datos['valor_recaudo'] = str_replace(['$', '.', ','], '', $datos['valor_recaudo'] ?? '0');
         $datos['costo_total'] = str_replace(['$', '.', ','], '', $datos['costo_total'] ?? '0');
+        if ($esPaqueteFlex && (float) $datos['costo_total'] < 10000) {
+            $datos['costo_total'] = 10000;
+        }
 
         if ($envioModel->verificarGuia($datos['numero_guia'])) {
             throw new Exception("El número de guía {$datos['numero_guia']} ya existe en el sistema.");

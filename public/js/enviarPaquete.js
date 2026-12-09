@@ -36,6 +36,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const qrcodeContainer = document.getElementById('qrcode');
     const destinatarioTelefonoInput = document.getElementById('destinatario_telefono');
     const destinatarioFlexCheckbox = document.getElementById('destinatario_es_flex');
+    const envioMismoDiaCheckbox = document.getElementById('envio_mismo_dia');
+    let flexMismoDiaAnterior = false;
+    let flexFijaMismoDia = false;
     const isMensajeroFixedCostMode = () =>
         window.ECOBIKE_MENSAJERO_FIXED_COST === true
         || document.body.classList.contains('mensajero-send-package');
@@ -152,6 +155,23 @@ document.addEventListener('DOMContentLoaded', function() {
     const isFlexPhoneValue = (value) => String(value || '').trim().toLowerCase() === 'flex';
 
     const isFlexModeEnabled = () => Boolean(destinatarioFlexCheckbox?.checked);
+
+    const sincronizarMismoDiaPorFlex = (flexActivo) => {
+        if (!envioMismoDiaCheckbox) return;
+
+        if (flexActivo) {
+            if (!flexFijaMismoDia) {
+                flexMismoDiaAnterior = envioMismoDiaCheckbox.checked;
+                flexFijaMismoDia = true;
+            }
+            envioMismoDiaCheckbox.checked = true;
+        } else if (flexFijaMismoDia) {
+            envioMismoDiaCheckbox.checked = flexMismoDiaAnterior;
+            flexFijaMismoDia = false;
+        }
+
+        calcularCostoAutomatico();
+    };
 
     const updateDestinatarioTelefonoError = (message = '') => {
         const formGroup = destinatarioTelefonoInput?.closest('.form-group');
@@ -538,6 +558,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const chkCambios = document.getElementById('recoger_cambios');
                     const chkEmbalaje = document.getElementById('embalaje');
                     if (chkMismoDia) chkMismoDia.checked = mismoDia;
+                    if (isFlexModeEnabled() && chkMismoDia) chkMismoDia.checked = true;
                     if (chkZona) chkZona.checked = zonaPeriferica;
                     if (chkCambios) chkCambios.checked = recogerCambios;
                     if (chkEmbalaje) chkEmbalaje.checked = embalaje;
@@ -603,7 +624,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 structuredTemplate && index < row.length ? row[index] : fallback;
 
             const dimensionesVal = normalizeDimensiones(getStructuredValue(10, getValue('dimensiones')));
-            const mismoDia = parseSiNo(getStructuredValue(11, getValue('mismo dia') || getValue('envio mismo dia')));
+            const destinatarioTelefono = getStructuredValue(5, getValue('num destinatario') || getValue('telefono') || getValue('celular') || getValue('movil'));
+            const esPaqueteFlex = String(destinatarioTelefono || '').trim().toLowerCase() === 'flex';
+            const mismoDia = esPaqueteFlex || parseSiNo(getStructuredValue(11, getValue('mismo dia') || getValue('envio mismo dia')));
             const zonaPeriferica = parseSiNo(getStructuredValue(12, getValue('zona periferica')));
             const recogerCambios = parseSiNo(getStructuredValue(13, getValue('recoger cambios')));
             const sumarEnvio = parseSiNo(getStructuredValue(14, getValue('sumar envio')));
@@ -638,7 +661,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 fecha_programada_recoleccion: document.getElementById('fecha_programada_recoleccion')?.value || '',
                 remitente_direccion: getStructuredValue(3, getValue('direccion de origen') || getValue('remitente direccion') || getValue('origen')) || document.getElementById('remitente_direccion').value || (window.remitenteData?.direccion),
                 destinatario_nombre: getStructuredValue(4, getValue('nombre') || getValue('destinatario')),
-                destinatario_telefono: getStructuredValue(5, getValue('num destinatario') || getValue('telefono') || getValue('celular') || getValue('movil')),
+                destinatario_telefono: destinatarioTelefono,
                 destinatario_direccion: getStructuredValue(6, getValue('direccion') || getValue('destino')),
                 instrucciones_entrega: getStructuredValue(7, getValue('instrucciones') || getValue('observaciones')),
                 descripcion_contenido: getValue('descripcion contenido') || getValue('contenido') || getValue('producto') || getValue('paquete'),
@@ -1259,13 +1282,19 @@ Recaudo: ${item.valor_recaudo > 0 ? '$' + item.valor_recaudo : 'No aplica'}
     }
 
     // Agregar listeners a los campos que afectan el precio
-    const mismoDiaInput = document.getElementById('envio_mismo_dia');
+    const mismoDiaInput = envioMismoDiaCheckbox;
     const zonaPerifericaInput = document.getElementById('zona_periferica');
     const recogerCambiosInput = document.getElementById('recoger_cambios');
     const embalajeInput = document.getElementById('embalaje');
     const dimensionesInput = document.getElementById('dimensiones_paquete');
 
-    if (mismoDiaInput) mismoDiaInput.addEventListener('change', calcularCostoAutomatico);
+    if (mismoDiaInput) mismoDiaInput.addEventListener('change', () => {
+        if (isFlexModeEnabled() && !mismoDiaInput.checked) {
+            mismoDiaInput.checked = true;
+            return;
+        }
+        calcularCostoAutomatico();
+    });
     if (zonaPerifericaInput) zonaPerifericaInput.addEventListener('change', calcularCostoAutomatico);
     if (recogerCambiosInput) recogerCambiosInput.addEventListener('change', calcularCostoAutomatico);
     if (embalajeInput) embalajeInput.addEventListener('change', calcularCostoAutomatico);
@@ -1654,6 +1683,7 @@ ${qrFinanciero}
                     destinatarioFlexCheckbox.checked = true;
                 }
                 setDestinatarioFlexMode(true);
+                sincronizarMismoDiaPorFlex(true);
                 return;
             }
 
@@ -1699,8 +1729,10 @@ ${qrFinanciero}
     if (destinatarioFlexCheckbox) {
         destinatarioFlexCheckbox.addEventListener('change', () => {
             setDestinatarioFlexMode(destinatarioFlexCheckbox.checked);
+            sincronizarMismoDiaPorFlex(destinatarioFlexCheckbox.checked);
         });
     }
 
     syncDestinatarioFlexStateFromValue();
+    if (isFlexModeEnabled()) sincronizarMismoDiaPorFlex(true);
 });
