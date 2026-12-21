@@ -66,6 +66,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     break;
                 case 'cliente':
                 case 'colaborador':
+                    $_SESSION['show_client_notice'] = true;
                     redirect_route('client.dashboard');
                     break;
                 default:

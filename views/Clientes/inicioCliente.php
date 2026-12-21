@@ -37,7 +37,9 @@ foreach ($chartDataRaw as $row) {
 
 $manualClienteUrl = app_asset_url('doc/Manual%20procedimiento%20clientes.docx.pdf');
 $bogotaToday = new DateTimeImmutable('today', new DateTimeZone('America/Bogota'));
-$showServiceNotice = $bogotaToday < new DateTimeImmutable('2026-11-29', new DateTimeZone('America/Bogota'));
+$showServiceNotice = !empty($_SESSION['show_client_notice'])
+    && $bogotaToday < new DateTimeImmutable('2027-01-11', new DateTimeZone('America/Bogota'));
+unset($_SESSION['show_client_notice']);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -52,7 +54,7 @@ $showServiceNotice = $bogotaToday < new DateTimeImmutable('2026-11-29', new Date
     <link rel="icon" href="../../public/img/Logo_Negro_Transparente.png" type="image/png">
     <link rel="stylesheet" href="../../public/css/clienteSidebar.css">
     <link rel="stylesheet" href="../../public/css/clienteNavbar.css">
-    <link rel="stylesheet" href="../../public/css/inicioCliente.css?v=20261127-notice-image-large">
+    <link rel="stylesheet" href="../../public/css/inicioCliente.css?v=20261221-client-login-notice">
     <link rel="stylesheet" href="../../public/css/responsive.css">
     <link rel="stylesheet" href="../../public/css/clientesTheme.css">
     <style>
@@ -122,6 +124,16 @@ $showServiceNotice = $bogotaToday < new DateTimeImmutable('2026-11-29', new Date
     </style>
 </head>
 <body>
+    <?php if ($showServiceNotice): ?>
+    <div class="client-notice-backdrop" id="clientNoticeModal" role="dialog" aria-modal="true" aria-label="Aviso importante para clientes">
+        <div class="client-notice-dialog">
+            <button class="client-notice-close" id="closeClientNotice" type="button" aria-label="Cerrar aviso">×</button>
+            <img src="<?php echo htmlspecialchars(app_asset_url('img/infodiasquenotrabaja.png'), ENT_QUOTES, 'UTF-8'); ?>"
+                 alt="Aviso de los días en que no tendremos servicio">
+        </div>
+    </div>
+    <?php endif; ?>
+
     <!-- Sidebar -->
     <?php include '../layouts/clienteSidebar.php'; ?>
 
@@ -132,26 +144,6 @@ $showServiceNotice = $bogotaToday < new DateTimeImmutable('2026-11-29', new Date
 
         <!-- Dashboard Content -->
         <div class="dashboard-container">
-            <?php if ($showServiceNotice): ?>
-            <section class="notice-card" aria-labelledby="serviceNoticeTitle">
-                <a class="notice-image-link js-image-lightbox"
-                   href="<?php echo htmlspecialchars(app_asset_url('img/info.jpeg'), ENT_QUOTES, 'UTF-8'); ?>"
-                   aria-label="Ampliar aviso sobre el servicio del sábado 28 de noviembre">
-                    <img src="<?php echo htmlspecialchars(app_asset_url('img/info.jpeg'), ENT_QUOTES, 'UTF-8'); ?>"
-                         alt="Aviso: el sábado 28 de noviembre no tendremos servicio de mensajería. Regresamos el lunes 30 de noviembre."
-                         loading="eager">
-                </a>
-                <div class="notice-copy">
-                    <span class="notice-label">Aviso importante</span>
-                    <h2 id="serviceNoticeTitle">Ajuste en el servicio de mensajería</h2>
-                    <p>Este sábado 28 de noviembre no tendremos servicio. Regresamos con normalidad el lunes 30.</p>
-                    <a class="notice-expand js-image-lightbox"
-                       href="<?php echo htmlspecialchars(app_asset_url('img/info.jpeg'), ENT_QUOTES, 'UTF-8'); ?>"
-                       aria-label="Ver aviso completo">Ver aviso completo</a>
-                </div>
-            </section>
-            <?php endif; ?>
-
             <!-- Stats Cards -->
             <div class="stats-grid">
                 <!-- Tarjeta de Información Importante -->
@@ -297,6 +289,29 @@ $showServiceNotice = $bogotaToday < new DateTimeImmutable('2026-11-29', new Date
             }
         });
     </script>
+    <?php if ($showServiceNotice): ?>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.getElementById('clientNoticeModal');
+            const closeButton = document.getElementById('closeClientNotice');
+            if (!modal || !closeButton) return;
+
+            const closeNotice = function () {
+                modal.hidden = true;
+                document.body.classList.remove('client-notice-open');
+            };
+            document.body.classList.add('client-notice-open');
+            closeButton.focus();
+            closeButton.addEventListener('click', closeNotice);
+            modal.addEventListener('click', function (event) {
+                if (event.target === modal) closeNotice();
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && !modal.hidden) closeNotice();
+            });
+        });
+    </script>
+    <?php endif; ?>
     <script src="../../public/js/imageLightbox.js"></script>
     <script src="../../public/js/inicioCliente.js"></script>
 </body>
