@@ -426,6 +426,7 @@ class PaquetesAdminModel {
                        CASE
                            WHEN COALESCE(p.observaciones_recoleccion, '') LIKE 'ENTREGA_MANUAL_MENSAJERO%'
                                 OR COALESCE(p.observaciones_recoleccion, '') LIKE 'Entrega registrada manualmente por mensajero%'
+                                OR COALESCE(p.observaciones_recoleccion, '') = 'ENTREGA_SIN_ROTULO_ADMIN'
                                 OR COALESCE(NULLIF(c.nombre_emprendimiento, ''), '') LIKE 'Operativo Mensajero - %'
                                 OR COALESCE(p.descripcion_contenido, '') = 'Entrega creada desde mis paquetes'
                            THEN '-'
