@@ -482,7 +482,7 @@ class PaquetesAdminModel {
             $params[':fechaHasta'] = $filters['fechaHasta'];
         }
         if (!empty($filters['cliente'])) {
-            $sql .= " AND CASE
+            $sql .= " AND (CASE
                             WHEN COALESCE(p.observaciones_recoleccion, '') LIKE 'ENTREGA_MANUAL_MENSAJERO%'
                                  OR COALESCE(p.observaciones_recoleccion, '') LIKE 'Entrega registrada manualmente por mensajero%'
                                  OR COALESCE(p.descripcion_contenido, '') = 'Entrega creada desde mis paquetes'
@@ -495,8 +495,10 @@ class PaquetesAdminModel {
                                 '-'
                             )
                             ELSE COALESCE(NULLIF(c.nombre_emprendimiento, ''), CONCAT(uc.nombres, ' ', uc.apellidos), '-')
-                         END COLLATE utf8mb4_unicode_ci LIKE :cliente";
+                         END COLLATE utf8mb4_unicode_ci LIKE :cliente
+                         OR TRIM(COALESCE(p.remitente_nombre, '')) COLLATE utf8mb4_unicode_ci LIKE :cliente_remitente)";
             $params[':cliente'] = '%' . trim((string) $filters['cliente']) . '%';
+            $params[':cliente_remitente'] = '%' . trim((string) $filters['cliente']) . '%';
         }
         if (!empty($filters['estado'])) {
             if ($filters['estado'] === 'sin_asignar') {
