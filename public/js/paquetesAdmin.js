@@ -232,6 +232,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const resultLimitSelect = document.getElementById('resultLimit');
     const tablaPaquetes = document.getElementById('tablaPaquetes');
     const hiddenPackageColumns = new Set();
+    const packageColumnOrderKey = 'paquetesAdminColumnOrder';
     try {
         const savedColumns = JSON.parse(localStorage.getItem('paquetesAdminHiddenColumns') || '[]');
         savedColumns.forEach((column) => hiddenPackageColumns.add(String(column)));
@@ -239,6 +240,81 @@ document.addEventListener('DOMContentLoaded', function() {
         console.warn('No se pudieron cargar las columnas ocultas guardadas.', error);
     }
     let eliminandoPaquetesSeleccionados = false;
+
+    function aplicarOrdenColumnas() {
+        if (!tablaPaquetes) return;
+        const headerRow = tablaPaquetes.tHead?.rows[0];
+        if (!headerRow) return;
+        const headers = Array.from(headerRow.cells);
+        const currentIds = headers.map((cell, index) => {
+            if (!cell.dataset.columnId) cell.dataset.columnId = String(index + 1);
+            cell.draggable = true;
+            cell.title = `${cell.title ? `${cell.title} · ` : ''}Arrastra para mover la columna`;
+            const heading = cell.querySelector('.column-heading');
+            if (heading && !heading.querySelector('[data-column-drag-handle]')) {
+                const handle = document.createElement('button');
+                handle.type = 'button';
+                handle.className = 'column-drag-handle';
+                handle.dataset.columnDragHandle = '';
+                handle.draggable = true;
+                handle.textContent = '⠿';
+                handle.title = 'Mover columna';
+                handle.setAttribute('aria-label', 'Mover columna');
+                heading.appendChild(handle);
+            }
+            return cell.dataset.columnId;
+        });
+        let savedOrder = [];
+        try {
+            const parsed = JSON.parse(localStorage.getItem(packageColumnOrderKey) || '[]');
+            if (Array.isArray(parsed)) savedOrder = parsed.map(String).filter((id) => currentIds.includes(id));
+        } catch (error) {
+            console.warn('No se pudo cargar el orden de columnas guardado.', error);
+        }
+        const order = [...savedOrder, ...currentIds.filter((id) => !savedOrder.includes(id))];
+        const reorderRow = (row) => {
+            const cells = Array.from(row.cells);
+            const byId = new Map(cells.map((cell, index) => {
+                if (!cell.dataset.columnId) cell.dataset.columnId = String(index + 1);
+                return [cell.dataset.columnId, cell];
+            }));
+            order.forEach((id) => {
+                const cell = byId.get(id);
+                if (cell) row.appendChild(cell);
+            });
+        };
+        reorderRow(headerRow);
+        Array.from(tablaPaquetes.tBodies).forEach((body) => Array.from(body.rows).forEach(reorderRow));
+    }
+
+    function guardarOrdenColumnas() {
+        const ids = Array.from(tablaPaquetes?.tHead?.rows[0]?.cells || []).map((cell) => cell.dataset.columnId);
+        try {
+            localStorage.setItem(packageColumnOrderKey, JSON.stringify(ids));
+        } catch (error) {
+            console.warn('No se pudo guardar el orden de columnas.', error);
+        }
+    }
+
+    function prepararDescripcionesLargas() {
+        if (!tableBody) return;
+        tableBody.querySelectorAll('tr.paquete-row > td').forEach((cell) => {
+            if (cell.dataset.longDescriptionReady === '1') return;
+            const description = cell.textContent.trim();
+            if (description.length < 55) return;
+            const content = document.createElement('span');
+            content.className = 'package-description-text';
+            content.innerHTML = cell.innerHTML;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'package-description-toggle';
+            button.textContent = 'Mostrar completa';
+            button.setAttribute('aria-expanded', 'false');
+            button.setAttribute('aria-label', `Mostrar descripción completa: ${description.slice(0, 100)}`);
+            cell.replaceChildren(content, button);
+            cell.dataset.longDescriptionReady = '1';
+        });
+    }
 
     function iconoVisibilidadColumna(oculta) {
         return oculta
@@ -266,7 +342,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (cell.colSpan > 1) {
                     return;
                 }
-                const oculta = hiddenPackageColumns.has(String(index + 1));
+                const oculta = hiddenPackageColumns.has(cell.dataset.columnId || String(index + 1));
                 if (cell.tagName === 'TH') {
                     cell.classList.toggle('column-data-hidden', oculta);
                 } else {
@@ -288,6 +364,14 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     tablaPaquetes?.addEventListener('click', (event) => {
+        const descriptionButton = event.target.closest('.package-description-toggle');
+        if (descriptionButton) {
+            const cell = descriptionButton.closest('td');
+            const expanded = cell?.classList.toggle('description-expanded') || false;
+            descriptionButton.textContent = expanded ? 'Ocultar' : 'Mostrar completa';
+            descriptionButton.setAttribute('aria-expanded', String(expanded));
+            return;
+        }
         const button = event.target.closest('[data-column-toggle]');
         if (!button) return;
         event.stopPropagation();
@@ -304,6 +388,43 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         aplicarVisibilidadColumnas();
     }, true);
+    let draggedPackageColumn = null;
+    tablaPaquetes?.tHead?.addEventListener('dragstart', (event) => {
+        const header = event.target.closest('th[data-column-id]');
+        if (!header || (event.target.closest('button, input') && !event.target.closest('[data-column-drag-handle]'))) {
+            event.preventDefault();
+            return;
+        }
+        draggedPackageColumn = header;
+        header.classList.add('is-column-dragging');
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', header.dataset.columnId);
+    });
+    tablaPaquetes?.tHead?.addEventListener('dragover', (event) => {
+        const target = event.target.closest('th[data-column-id]');
+        if (!draggedPackageColumn || !target || target === draggedPackageColumn) return;
+        event.preventDefault();
+        const rect = target.getBoundingClientRect();
+        if (event.clientX < rect.left + rect.width / 2) target.before(draggedPackageColumn);
+        else target.after(draggedPackageColumn);
+    });
+    tablaPaquetes?.tHead?.addEventListener('drop', (event) => {
+        if (!draggedPackageColumn) return;
+        event.preventDefault();
+        const order = Array.from(tablaPaquetes.tHead.rows[0].cells).map((cell) => cell.dataset.columnId);
+        Array.from(tablaPaquetes.tBodies).forEach((body) => Array.from(body.rows).forEach((row) => {
+            const cells = Array.from(row.cells);
+            const byId = new Map(cells.map((cell, index) => [cell.dataset.columnId || String(index + 1), cell]));
+            order.forEach((id) => { const cell = byId.get(id); if (cell) row.appendChild(cell); });
+        }));
+        guardarOrdenColumnas();
+        aplicarVisibilidadColumnas();
+    });
+    tablaPaquetes?.tHead?.addEventListener('dragend', () => {
+        draggedPackageColumn?.classList.remove('is-column-dragging');
+        draggedPackageColumn = null;
+    });
+    aplicarOrdenColumnas();
     aplicarVisibilidadColumnas();
     
     // Referencias a los filtros (Asegúrate de que los IDs en tu HTML coincidan)
@@ -687,6 +808,14 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         tableBody.innerHTML = html;
+        Array.from(tablaPaquetes?.tHead?.rows[0]?.cells || []).forEach((header, index) => {
+            header.dataset.columnId ||= String(index + 1);
+        });
+        Array.from(tableBody.rows).forEach((row) => Array.from(row.cells).forEach((cell, index) => {
+            cell.dataset.columnId = String(index + 1);
+        }));
+        prepararDescripcionesLargas();
+        aplicarOrdenColumnas();
         aplicarVisibilidadColumnas();
         sincronizarFilasSeleccionadas();
     }
