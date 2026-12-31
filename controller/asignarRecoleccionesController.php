@@ -28,6 +28,11 @@ try {
             echo json_encode(['success' => true, 'id' => $id, 'grupos' => $model->getGrupos()]);
             break;
 
+        case 'eliminar_grupo':
+            $model->eliminarGrupo((int) ($_POST['grupo_id'] ?? 0));
+            echo json_encode(['success' => true, 'grupos' => $model->getGrupos()]);
+            break;
+
         case 'crear_manual':
             $id = $model->crearRecoleccionManual($_POST, (int) $_SESSION['user_id']);
             echo json_encode(['success' => true, 'id' => $id]);

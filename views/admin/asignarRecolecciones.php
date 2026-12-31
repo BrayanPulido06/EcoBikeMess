@@ -330,6 +330,8 @@ $recolecciones = $model->listarRecolecciones([]);
                     <p>El grupo elegido se aplicarÃ¡ automÃ¡ticamente a las prÃ³ximas recolecciones de ese cliente.</p>
                     <div class="form-group"><label for="buscarClienteGrupo">Buscar cliente</label><input class="form-control" id="buscarClienteGrupo" type="search" placeholder="Escribe el nombre de la tienda o cliente"></div>
                     <div class="table-responsive"><table><thead><tr><th>Cliente</th><th>Grupo predeterminado</th></tr></thead><tbody id="clientesGruposBody"></tbody></table></div>
+                    <h3 style="margin: 22px 0 8px;">Administrar grupos</h3>
+                    <div class="table-responsive"><table><thead><tr><th>Grupo</th><th>Acción</th></tr></thead><tbody id="gruposAdminBody"></tbody></table></div>
                 </div>
             </div>
         </div>

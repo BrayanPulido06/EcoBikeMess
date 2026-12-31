@@ -92,6 +92,30 @@ class AsignarRecoleccionesModel {
         return (int) $this->conn->lastInsertId();
     }
 
+    public function eliminarGrupo(int $grupoId): void
+    {
+        if ($grupoId <= 0) throw new Exception('Grupo inválido.');
+        $this->conn->beginTransaction();
+        try {
+            $stmt = $this->conn->prepare('SELECT id FROM grupos_recoleccion WHERE id = :id');
+            $stmt->execute([':id' => $grupoId]);
+            if (!$stmt->fetchColumn()) throw new Exception('No se encontró el grupo.');
+
+            $stmt = $this->conn->prepare('DELETE FROM grupos_recoleccion_clientes WHERE grupo_recoleccion_id = :id');
+            $stmt->execute([':id' => $grupoId]);
+            $stmt = $this->conn->prepare('UPDATE paquetes SET grupo_recoleccion_id = NULL WHERE grupo_recoleccion_id = :id');
+            $stmt->execute([':id' => $grupoId]);
+            $stmt = $this->conn->prepare('UPDATE recolecciones SET grupo_recoleccion_id = NULL WHERE grupo_recoleccion_id = :id');
+            $stmt->execute([':id' => $grupoId]);
+            $stmt = $this->conn->prepare('DELETE FROM grupos_recoleccion WHERE id = :id');
+            $stmt->execute([':id' => $grupoId]);
+            $this->conn->commit();
+        } catch (Throwable $e) {
+            if ($this->conn->inTransaction()) $this->conn->rollBack();
+            throw $e;
+        }
+    }
+
     public function asignarGrupo(array $idsPaquetes, ?int $recoleccionId, ?int $grupoId, ?int $clienteId = null): void
     {
         if ($grupoId !== null) {

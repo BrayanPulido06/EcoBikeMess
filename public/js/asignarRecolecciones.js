@@ -507,6 +507,7 @@ function actualizarSelectoresGrupo() {
     });
     if (document.getElementById('tablaRecoleccionesBody')) applyFilters();
     renderClientesGrupos();
+    renderGruposAdmin();
 }
 
 function renderClientesGrupos() {
@@ -548,6 +549,45 @@ async function guardarGrupoCliente(event) {
         alert(error.message);
     } finally {
         select.disabled = false;
+    }
+}
+
+function renderGruposAdmin() {
+    const tbody = document.getElementById('gruposAdminBody');
+    if (!tbody) return;
+    if (!gruposRecoleccion.length) {
+        tbody.innerHTML = '<tr><td colspan="2">No hay grupos creados.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = gruposRecoleccion.map((grupo) => `<tr><td>${escapeHtml(grupo.nombre)}</td><td><button type="button" class="btn btn-sm btn-danger btn-eliminar-grupo" data-grupo-id="${escapeHtml(grupo.id)}">Eliminar grupo</button></td></tr>`).join('');
+    tbody.onclick = eliminarGrupoDesdeLista;
+}
+
+async function eliminarGrupoDesdeLista(event) {
+    const button = event.target.closest('.btn-eliminar-grupo');
+    if (!button) return;
+    const grupo = gruposRecoleccion.find((item) => String(item.id) === String(button.dataset.grupoId));
+    if (!grupo || !confirm(`¿Eliminar el grupo "${grupo.nombre}"? Los clientes y recolecciones quedarán sin grupo.`)) return;
+    button.disabled = true;
+    const formData = new FormData();
+    formData.append('action', 'eliminar_grupo');
+    formData.append('grupo_id', grupo.id);
+    try {
+        const response = await fetch('../../controller/asignarRecoleccionesController.php', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.message || 'No se pudo eliminar el grupo.');
+        gruposRecoleccion = data.grupos || [];
+        todosLosClientes.forEach((cliente) => {
+            if (String(cliente.grupo_recoleccion_id || '') === String(grupo.id)) {
+                cliente.grupo_recoleccion_id = null;
+                cliente.grupo_nombre = null;
+            }
+        });
+        actualizarSelectoresGrupo();
+        await loadInitialData();
+    } catch (error) {
+        alert(error.message);
+        button.disabled = false;
     }
 }
 
