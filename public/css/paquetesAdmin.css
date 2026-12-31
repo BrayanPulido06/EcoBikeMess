@@ -364,18 +364,23 @@ table {
 }
 
 #tablaPaquetes td[data-column-id="6"],
-#tablaPaquetes td[data-column-id="7"],
-#tablaPaquetes td[data-column-id="8"],
 #tablaPaquetes td[data-column-id="10"],
 #tablaPaquetes td[data-column-id="12"] {
-    width: 170px;
-    max-width: 170px;
+    width: 220px;
+    max-width: 220px;
+    overflow: hidden;
+}
+
+#tablaPaquetes td[data-column-id="7"],
+#tablaPaquetes td[data-column-id="8"] {
+    width: 240px;
+    max-width: 240px;
     overflow: hidden;
 }
 
 #tablaPaquetes td[data-column-id="9"] {
-    width: 220px;
-    max-width: 220px;
+    width: 300px;
+    max-width: 300px;
     overflow: hidden;
 }
 
