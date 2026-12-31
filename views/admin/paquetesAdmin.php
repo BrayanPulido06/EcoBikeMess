@@ -5,6 +5,7 @@ session_start();
 requireWebAuth(['admin', 'administrador']);
 requireAdminPagePermission('admin_packages');
 $paquetesAdminJsVersion = @filemtime(__DIR__ . '/../../public/js/paquetesAdmin.js') ?: time();
+$paquetesAdminCssVersion = @filemtime(__DIR__ . '/../../public/css/paquetesAdmin.css') ?: time();
 $rotuloSharedJsVersion = @filemtime(__DIR__ . '/../../public/js/rotuloShared.js') ?: time();
 if (!isset($_SESSION['user_id']) || (($_SESSION['user_role'] ?? '') !== 'admin' && ($_SESSION['user_role'] ?? '') !== 'administrador')) {
     redirect_route('login', ['error' => 'Debes iniciar sesión.']);
@@ -23,7 +24,7 @@ if (!isset($_SESSION['user_id']) || (($_SESSION['user_role'] ?? '') !== 'admin' 
     <link rel="icon" href="../../public/img/Logo_Negro_Transparente.png" type="image/png">
     <link rel="stylesheet" href="../../public/css/clienteSidebar.css">
     <link rel="stylesheet" href="../../public/css/clienteNavbar.css">
-    <link rel="stylesheet" href="../../public/css/paquetesAdmin.css?v=20261209-1">
+    <link rel="stylesheet" href="../../public/css/paquetesAdmin.css?v=<?php echo $paquetesAdminCssVersion; ?>">
     <link rel="stylesheet" href="../../public/css/responsive.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
