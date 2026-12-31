@@ -392,6 +392,7 @@ async function manejarCambioGrupo(event) {
     formData.append('action', 'asignar_grupo');
     formData.append('ids_paquetes', select.dataset.ids || '');
     formData.append('recoleccion_id', select.dataset.recoleccionId || '');
+    formData.append('cliente_id', select.dataset.clienteId || '');
     formData.append('grupo_id', select.value);
     try {
         const response = await fetch('../../controller/asignarRecoleccionesController.php', { method: 'POST', body: formData });
@@ -518,7 +519,7 @@ async function crearGrupoRecoleccion() {
 function renderSelectorGrupo(rec) {
     const seleccionado = rec.grupo_recoleccion_id ? String(rec.grupo_recoleccion_id) : '';
     const opciones = gruposRecoleccion.map((grupo) => `<option value="${escapeHtml(grupo.id)}" ${seleccionado === String(grupo.id) ? 'selected' : ''}>${escapeHtml(grupo.nombre)}</option>`).join('');
-    return `<select class="form-control grupo-recoleccion-select" aria-label="Grupo de recolección" data-ids="${escapeHtml(rec.ids || '')}" data-recoleccion-id="${escapeHtml(rec.recoleccion_id || '')}"><option value="">Sin grupo</option>${opciones}</select>`;
+    return `<select class="form-control grupo-recoleccion-select" aria-label="Grupo de recolección" data-ids="${escapeHtml(rec.ids || '')}" data-recoleccion-id="${escapeHtml(rec.recoleccion_id || '')}" data-cliente-id="${escapeHtml(rec.cliente_id || '')}"><option value="">Sin grupo</option>${opciones}</select>`;
 }
 
 function cerrarModalManual() {

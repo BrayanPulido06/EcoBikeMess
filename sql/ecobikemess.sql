@@ -248,6 +248,13 @@ CREATE TABLE IF NOT EXISTS grupos_recoleccion (
     fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS grupos_recoleccion_clientes (
+    cliente_id INT PRIMARY KEY,
+    grupo_recoleccion_id INT NOT NULL,
+    fecha_actualizacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_grupo_recoleccion_cliente_grupo (grupo_recoleccion_id)
+);
+
 CREATE TABLE IF NOT EXISTS recolecciones (
     id INT PRIMARY KEY AUTO_INCREMENT,
     numero_orden VARCHAR(20) UNIQUE NOT NULL,

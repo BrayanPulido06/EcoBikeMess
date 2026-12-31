@@ -48,6 +48,12 @@ class AsignarRecoleccionesModel {
                 nombre VARCHAR(80) NOT NULL UNIQUE,
                 fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )");
+            $this->conn->exec("CREATE TABLE IF NOT EXISTS grupos_recoleccion_clientes (
+                cliente_id INT PRIMARY KEY,
+                grupo_recoleccion_id INT NOT NULL,
+                fecha_actualizacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_grupo_recoleccion_cliente_grupo (grupo_recoleccion_id)
+            )");
             if (!$this->columnExists('paquetes', 'grupo_recoleccion_id')) {
                 $this->conn->exec('ALTER TABLE paquetes ADD COLUMN grupo_recoleccion_id INT NULL');
             }
@@ -86,7 +92,7 @@ class AsignarRecoleccionesModel {
         return (int) $this->conn->lastInsertId();
     }
 
-    public function asignarGrupo(array $idsPaquetes, ?int $recoleccionId, ?int $grupoId): void
+    public function asignarGrupo(array $idsPaquetes, ?int $recoleccionId, ?int $grupoId, ?int $clienteId = null): void
     {
         if ($grupoId !== null) {
             $stmt = $this->conn->prepare('SELECT id FROM grupos_recoleccion WHERE id = :id');
@@ -95,6 +101,15 @@ class AsignarRecoleccionesModel {
         }
         $this->conn->beginTransaction();
         try {
+            if ($clienteId) {
+                if ($grupoId === null) {
+                    $stmt = $this->conn->prepare('DELETE FROM grupos_recoleccion_clientes WHERE cliente_id = :cliente');
+                    $stmt->execute([':cliente' => $clienteId]);
+                } else {
+                    $stmt = $this->conn->prepare('INSERT INTO grupos_recoleccion_clientes (cliente_id, grupo_recoleccion_id) VALUES (:cliente, :grupo) ON DUPLICATE KEY UPDATE grupo_recoleccion_id = VALUES(grupo_recoleccion_id)');
+                    $stmt->execute([':cliente' => $clienteId, ':grupo' => $grupoId]);
+                }
+            }
             if ($idsPaquetes) {
                 $idsPaquetes = array_values(array_unique(array_filter(array_map('intval', $idsPaquetes), fn($id) => $id > 0)));
                 if ($idsPaquetes) {
@@ -212,7 +227,8 @@ class AsignarRecoleccionesModel {
                     MAX(r.estado) as estado_recoleccion,
                     p.mensajero_id,
                     p.mensajero_recoleccion_id,
-                    p.grupo_recoleccion_id,
+                    COALESCE(gc.grupo_recoleccion_id, p.grupo_recoleccion_id) AS grupo_recoleccion_id,
+                    p.cliente_id,
                     MAX(gr.nombre) as grupo_nombre,
                     MAX(r.id) as recoleccion_id,
                     COUNT(*) as cantidad,
@@ -243,7 +259,8 @@ class AsignarRecoleccionesModel {
                 LEFT JOIN mensajeros m_rec ON p.mensajero_recoleccion_id = m_rec.id
                 LEFT JOIN usuarios u_mens_rec ON m_rec.usuario_id = u_mens_rec.id
                 LEFT JOIN recolecciones r ON p.recoleccion_id = r.id
-                LEFT JOIN grupos_recoleccion gr ON gr.id = p.grupo_recoleccion_id
+                LEFT JOIN grupos_recoleccion_clientes gc ON gc.cliente_id = p.cliente_id
+                LEFT JOIN grupos_recoleccion gr ON gr.id = COALESCE(gc.grupo_recoleccion_id, p.grupo_recoleccion_id)
                 WHERE p.estado IN ('pendiente', 'asignado', 'en_transito', 'en_ruta', 'entregado')
                   AND COALESCE(p.ocultar_recoleccion_admin, 0) = 0
                   AND COALESCE(r.fecha_completada, r.fecha_asignacion, COALESCE(p.fecha_programada_recoleccion, DATE(p.fecha_creacion))) >= DATE_SUB(NOW(), INTERVAL 5 DAY)";
@@ -259,7 +276,8 @@ class AsignarRecoleccionesModel {
                            IFNULL(p.recoleccion_id, p.estado), 
                            p.mensajero_id,
                            p.mensajero_recoleccion_id,
-                           p.grupo_recoleccion_id,
+                           COALESCE(gc.grupo_recoleccion_id, p.grupo_recoleccion_id),
+                           p.cliente_id,
                            COALESCE(p.fecha_programada_recoleccion, DATE(p.fecha_creacion)),
                            CASE
                                WHEN p.fecha_programada_recoleccion IS NOT NULL THEN 'PROGRAMADA'
@@ -325,7 +343,7 @@ class AsignarRecoleccionesModel {
 
             $sqlInfo = "SELECT
                             p.cliente_id,
-                            p.grupo_recoleccion_id,
+                            COALESCE(gc.grupo_recoleccion_id, p.grupo_recoleccion_id) AS grupo_recoleccion_id,
                             COALESCE(NULLIF(TRIM(p.direccion_origen), ''), NULLIF(TRIM(c.direccion_principal), ''), '') AS direccion_origen,
                             p.remitente_nombre,
                             p.remitente_telefono,
@@ -334,6 +352,7 @@ class AsignarRecoleccionesModel {
                             u.apellidos,
                             u.telefono
                         FROM paquetes p
+                        LEFT JOIN grupos_recoleccion_clientes gc ON gc.cliente_id = p.cliente_id
                         LEFT JOIN clientes c ON p.cliente_id = c.id
                         LEFT JOIN usuarios u ON c.usuario_id = u.id
                         WHERE p.id IN ($ids)
@@ -372,6 +391,10 @@ class AsignarRecoleccionesModel {
                 $telefonoContacto = trim((string) ($info['telefono'] ?? ''));
             }
             $cantidad = count(array_filter(explode(',', $ids)));
+            if (!empty($info['grupo_recoleccion_id'])) {
+                $stmtGrupo = $this->conn->prepare("UPDATE paquetes SET grupo_recoleccion_id = :grupo WHERE id IN ($ids)");
+                $stmtGrupo->execute([':grupo' => $info['grupo_recoleccion_id']]);
+            }
 
             if ($recoleccionExistenteId) {
                 $sqlActualizar = "UPDATE recolecciones

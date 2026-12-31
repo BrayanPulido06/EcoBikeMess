@@ -41,7 +41,12 @@ try {
         case 'asignar_grupo':
             $ids = array_filter(explode(',', (string) ($_POST['ids_paquetes'] ?? '')), 'strlen');
             $grupoId = (int) ($_POST['grupo_id'] ?? 0);
-            $model->asignarGrupo($ids, (int) ($_POST['recoleccion_id'] ?? 0) ?: null, $grupoId > 0 ? $grupoId : null);
+            $model->asignarGrupo(
+                $ids,
+                (int) ($_POST['recoleccion_id'] ?? 0) ?: null,
+                $grupoId > 0 ? $grupoId : null,
+                (int) ($_POST['cliente_id'] ?? 0) ?: null
+            );
             echo json_encode(['success' => true]);
             break;
 
