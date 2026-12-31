@@ -397,13 +397,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         draggedPackageColumn = header;
         header.classList.add('is-column-dragging');
+        document.body.classList.add('is-dragging-package-column');
         event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.dropEffect = 'move';
         event.dataTransfer.setData('text/plain', header.dataset.columnId);
+        const preview = document.createElement('div');
+        preview.className = 'package-column-drag-preview';
+        preview.textContent = header.querySelector('.column-heading')?.childNodes[0]?.textContent?.trim() || 'Mover columna';
+        document.body.appendChild(preview);
+        event.dataTransfer.setDragImage(preview, 18, 18);
+        window.setTimeout(() => preview.remove(), 0);
     });
     tablaPaquetes?.tHead?.addEventListener('dragover', (event) => {
         const target = event.target.closest('th[data-column-id]');
         if (!draggedPackageColumn || !target || target === draggedPackageColumn) return;
         event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        tablaPaquetes.tHead.querySelectorAll('.is-column-drop-target').forEach((cell) => cell.classList.remove('is-column-drop-target'));
+        target.classList.add('is-column-drop-target');
         const rect = target.getBoundingClientRect();
         if (event.clientX < rect.left + rect.width / 2) target.before(draggedPackageColumn);
         else target.after(draggedPackageColumn);
@@ -422,6 +433,8 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     tablaPaquetes?.tHead?.addEventListener('dragend', () => {
         draggedPackageColumn?.classList.remove('is-column-dragging');
+        tablaPaquetes.tHead.querySelectorAll('.is-column-drop-target').forEach((cell) => cell.classList.remove('is-column-drop-target'));
+        document.body.classList.remove('is-dragging-package-column');
         draggedPackageColumn = null;
     });
     aplicarOrdenColumnas();
