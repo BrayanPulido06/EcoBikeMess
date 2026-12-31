@@ -18,8 +18,36 @@ try {
             echo json_encode([
                 'success' => true, 
                 'clientes' => $clientes, 
-                'mensajeros' => $mensajeros
+                'mensajeros' => $mensajeros,
+                'grupos' => $model->getGrupos()
             ]);
+            break;
+
+        case 'crear_grupo':
+            $id = $model->crearGrupo((string) ($_POST['nombre'] ?? ''));
+            echo json_encode(['success' => true, 'id' => $id, 'grupos' => $model->getGrupos()]);
+            break;
+
+        case 'crear_manual':
+            $id = $model->crearRecoleccionManual($_POST, (int) $_SESSION['user_id']);
+            echo json_encode(['success' => true, 'id' => $id]);
+            break;
+
+        case 'asignar_manual':
+            $model->asignarRecoleccionManual((int) ($_POST['recoleccion_id'] ?? 0), (int) ($_POST['mensajero_id'] ?? 0));
+            echo json_encode(['success' => true]);
+            break;
+
+        case 'asignar_grupo':
+            $ids = array_filter(explode(',', (string) ($_POST['ids_paquetes'] ?? '')), 'strlen');
+            $grupoId = (int) ($_POST['grupo_id'] ?? 0);
+            $model->asignarGrupo($ids, (int) ($_POST['recoleccion_id'] ?? 0) ?: null, $grupoId > 0 ? $grupoId : null);
+            echo json_encode(['success' => true]);
+            break;
+
+        case 'cancelar_manual':
+            $model->cancelarRecoleccionManual((int) ($_POST['recoleccion_id'] ?? 0));
+            echo json_encode(['success' => true]);
             break;
 
         // Listar recolecciones en la tabla
@@ -39,7 +67,7 @@ try {
             $completadas = 0;
             
             foreach ($data as $r) {
-                if (in_array($r['estado'], ['pendiente', 'asignada', 'en_curso'])) {
+                if (in_array($r['estado'], ['pendiente', 'asignada', 'asignado', 'en_curso'])) {
                     $pendientes++;
                 }
                 if ($r['estado'] === 'completada') {

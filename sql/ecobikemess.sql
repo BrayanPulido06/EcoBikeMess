@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS paquetes (
     estado ENUM('pendiente', 'asignado', 'en_transito', 'en_ruta', 'entregado', 'cancelado', 'devuelto') DEFAULT 'pendiente',
     mensajero_id INT NULL,
     mensajero_recoleccion_id INT NULL,
+    grupo_recoleccion_id INT NULL,
     recoleccion_id INT NULL,
     creado_por INT NOT NULL,
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -241,10 +242,18 @@ CREATE TABLE IF NOT EXISTS cierres_jornada_mensajero (
     FOREIGN KEY (mensajero_id) REFERENCES mensajeros(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS grupos_recoleccion (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    nombre VARCHAR(80) NOT NULL UNIQUE,
+    fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS recolecciones (
     id INT PRIMARY KEY AUTO_INCREMENT,
     numero_orden VARCHAR(20) UNIQUE NOT NULL,
-    cliente_id INT NOT NULL,
+    cliente_id INT NULL,
+    cliente_nombre_manual VARCHAR(200) NULL,
+    grupo_recoleccion_id INT NULL,
     mensajero_id INT,
     direccion_recoleccion TEXT NOT NULL,
     coordenadas_lat DECIMAL(10, 8),
@@ -256,7 +265,7 @@ CREATE TABLE IF NOT EXISTS recolecciones (
     cantidad_real INT,
     horario_preferido TIME,
     prioridad ENUM('normal', 'urgente', 'programada') DEFAULT 'normal',
-    estado ENUM('asignada', 'en_curso', 'completada', 'cancelada') DEFAULT 'asignada',
+    estado ENUM('pendiente', 'asignada', 'en_curso', 'completada', 'cancelada') DEFAULT 'pendiente',
     creada_por INT NOT NULL,
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     fecha_asignacion TIMESTAMP NULL,

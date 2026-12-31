@@ -8,6 +8,8 @@ if (!isset($_SESSION['user_id']) || (($_SESSION['user_role'] ?? '') !== 'admin' 
     exit();
 }
 require_once '../../models/asignarRecoleccionesModels.php';
+$asignarRecoleccionesJsVersion = @filemtime(__DIR__ . '/../../public/js/asignarRecolecciones.js') ?: time();
+$asignarRecoleccionesCssVersion = @filemtime(__DIR__ . '/../../public/css/asignarRecolecciones.css') ?: time();
 
 $model = new AsignarRecoleccionesModel();
 // Por ahora, cargamos todas las recolecciones. El JS puede encargarse de filtrar dinámicamente.
@@ -22,7 +24,7 @@ $recolecciones = $model->listarRecolecciones([]);
     <link rel="icon" href="../../public/img/Logo_Negro_Transparente.png" type="image/png">
     <link rel="stylesheet" href="../../public/css/clienteSidebar.css">
     <link rel="stylesheet" href="../../public/css/clienteNavbar.css">
-    <link rel="stylesheet" href="../../public/css/asignarRecolecciones.css?v=20260528-4">
+    <link rel="stylesheet" href="../../public/css/asignarRecolecciones.css?v=<?php echo $asignarRecoleccionesCssVersion; ?>">
     <link rel="stylesheet" href="../../public/css/responsive.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -126,6 +128,11 @@ $recolecciones = $model->listarRecolecciones([]);
                 <button class="btn btn-primary" id="btnNuevaRecoleccion">+ Nueva Recolección</button>
             </div>
         </header>
+
+        <div class="header-actions" style="justify-content:flex-end; margin: 0 0 16px;">
+            <button class="btn btn-secondary" type="button" id="btnNuevaManual">+ Recolección manual</button>
+            <button class="btn btn-secondary" type="button" id="btnCrearGrupo">+ Crear grupo</button>
+        </div>
 
         <!-- Alertas -->
         <div class="alerts-section" id="alertsSection"></div>
@@ -292,6 +299,25 @@ $recolecciones = $model->listarRecolecciones([]);
             </div>
         </div>
 
+        <div class="modal" id="modalRecoleccionManual" style="display:none;">
+            <div class="modal-content">
+                <div class="modal-header"><h2>Registrar recolección manual</h2><button class="btn-close" type="button" id="btnCerrarManual">&times;</button></div>
+                <div class="modal-body">
+                    <form id="formRecoleccionManual">
+                        <div class="form-group"><label for="manualCliente">Cliente o tienda *</label><input class="form-control" id="manualCliente" name="cliente" required maxlength="200"></div>
+                        <div class="form-group"><label for="manualDireccion">Dirección de recolección *</label><textarea class="form-control" id="manualDireccion" name="direccion" rows="2" required></textarea></div>
+                        <div class="form-group"><label for="manualContacto">Nombre de contacto *</label><input class="form-control" id="manualContacto" name="contacto" required maxlength="200"></div>
+                        <div class="form-group"><label for="manualTelefono">Teléfono *</label><input class="form-control" id="manualTelefono" name="telefono" required maxlength="30"></div>
+                        <div class="form-group"><label for="manualCantidad">Cantidad de paquetes</label><input class="form-control" id="manualCantidad" name="cantidad" type="number" min="1" value="1"></div>
+                        <div class="form-group"><label for="manualDescripcion">Descripción</label><textarea class="form-control" id="manualDescripcion" name="descripcion" rows="2"></textarea></div>
+                        <div class="form-group"><label for="manualObservaciones">Observaciones</label><textarea class="form-control" id="manualObservaciones" name="observaciones" rows="2"></textarea></div>
+                        <div class="form-group"><label for="manualGrupo">Grupo</label><select class="form-control" id="manualGrupo" name="grupo_id"><option value="">Sin grupo</option></select></div>
+                        <div class="form-actions"><button type="button" class="btn btn-secondary" id="btnCancelarManual">Cancelar</button><button type="submit" class="btn btn-primary">Guardar recolección</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <!-- Modal Asignación Rápida (Nuevo) -->
         <!-- Modal Guia de Paquete -->
         <div class="modal" id="rotuloModal" style="display: none;">
@@ -323,6 +349,7 @@ $recolecciones = $model->listarRecolecciones([]);
                     </div>
                     <form id="formAsignarRapido">
                         <input type="hidden" id="idsPaquetesHidden" name="ids_paquetes">
+                        <input type="hidden" id="recoleccionManualIdHidden" name="recoleccion_id">
                         <input type="hidden" id="mensajeroIdHidden" name="mensajero_id" required>
                         
                         <div class="form-group">
@@ -359,6 +386,9 @@ $recolecciones = $model->listarRecolecciones([]);
                 <div class="form-group">
                     <input type="date" id="filtroFecha">
                 </div>
+                <div class="form-group">
+                    <select id="filtroGrupo"><option value="">Todos los grupos</option></select>
+                </div>
             </div>
         </div>
 
@@ -379,6 +409,7 @@ $recolecciones = $model->listarRecolecciones([]);
                         <tr>
                             <th>Dirección Origen</th>
                             <th>Cliente</th>
+                            <th>Grupo</th>
                             <th>Mensajero</th>
                             <th>Estado</th>
                             <th>Cantidad</th>
@@ -391,13 +422,14 @@ $recolecciones = $model->listarRecolecciones([]);
                     <tbody id="tablaRecoleccionesBody">
                         <?php if (empty($recolecciones)): ?>
                             <tr>
-                                <td colspan="9" style="text-align: center; padding: 20px;">No hay recolecciones pendientes.</td>
+                                <td colspan="10" style="text-align: center; padding: 20px;">No hay recolecciones pendientes.</td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($recolecciones as $rec): ?>
                                 <tr class="prioridad-<?php echo htmlspecialchars($rec['color_prioridad']); ?>">
                                     <td><?php echo htmlspecialchars($rec['direccion_origen']); ?></td>
                                     <td><?php echo htmlspecialchars($rec['cliente_nombre']); ?></td>
+                                    <td><?php echo htmlspecialchars($rec['grupo_nombre'] ?? 'Sin grupo'); ?></td>
                                     <td><?php echo htmlspecialchars($rec['mensajero_nombre']); ?></td>
                                     <td>
                                         <span class="badge estado-<?php echo htmlspecialchars($rec['estado']); ?>">
@@ -453,6 +485,6 @@ $recolecciones = $model->listarRecolecciones([]);
     </div>
 
     <script src="../../public/js/rotuloShared.js?v=20260721-4"></script>
-    <script src="../../public/js/asignarRecolecciones.js?v=20260805-1"></script>
+    <script src="../../public/js/asignarRecolecciones.js?v=<?php echo $asignarRecoleccionesJsVersion; ?>"></script>
 </body>
 </html>

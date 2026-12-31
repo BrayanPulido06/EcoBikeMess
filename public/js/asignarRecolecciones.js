@@ -1,6 +1,7 @@
 // public/js/asignarRecolecciones.js
 let recolecciones = [];
 let todosLosMensajeros = [];
+let gruposRecoleccion = [];
 let paquetesDetalleActual = [];
 let currentRotuloData = null;
 
@@ -264,42 +265,48 @@ function buildPackageRows(paquetes) {
 }
 
 function renderAccionesRecoleccion(rec) {
-    const ids = escapeHtml(rec.ids);
-    const direccion = escapeHtml(rec.direccion_origen);
-    const cliente = escapeHtml(rec.cliente_nombre);
+    const ids = escapeHtml(rec.ids || '');
+    const direccion = escapeHtml(rec.direccion_origen || '');
+    const cliente = escapeHtml(rec.cliente_nombre || '');
     const contacto = escapeHtml(rec.remitente_nombre || '');
     const telefono = escapeHtml(rec.remitente_telefono || '');
     const observaciones = escapeHtml(rec.observaciones_recoleccion || '');
     const esPendiente = rec.estado === 'pendiente';
+    const esManual = rec.origen === 'manual';
     const sinDireccion = !String(rec.direccion_origen || '').trim();
+    const recId = escapeHtml(rec.recoleccion_id || '');
 
     if (['entregado', 'completada', 'cancelado'].includes(rec.estado)) {
-        return `
-            <div class="actions">
-                <button class="btn btn-sm btn-info btn-ver-detalles" title="Ver Paquetes" data-ids="${ids}">Ver</button>
-            </div>
-        `;
+        return `<div class="actions">${esManual ? '<span>Manual</span>' : `<button class="btn btn-sm btn-info btn-ver-detalles" title="Ver Paquetes" data-ids="${ids}">Ver</button>`}</div>`;
     }
-
-    return `
-        <div class="actions">
-            <button class="btn btn-sm btn-info btn-ver-detalles" title="Ver Paquetes" data-ids="${ids}">Ver</button>
-            <button class="btn btn-sm ${esPendiente ? 'btn-warning' : 'btn-secondary'} btn-asignar-recoleccion" title="${sinDireccion ? 'Registra la dirección de la tienda antes de asignar' : (esPendiente ? 'Asignar Recoleccion' : 'Reasignar')}" data-ids="${ids}" data-direccion="${direccion}" data-cliente="${cliente}" data-contacto="${contacto}" data-telefono="${telefono}" data-observaciones="${observaciones}" ${sinDireccion ? 'disabled' : ''}>${esPendiente ? 'Asignar' : 'Reasignar'}</button>
-            <button class="btn btn-sm btn-danger btn-cancelar-recoleccion" title="Cancelar" data-ids="${ids}">Cancelar</button>
-        </div>
-    `;
+    return `<div class="actions">
+        ${esManual ? '<span>Manual</span>' : `<button class="btn btn-sm btn-info btn-ver-detalles" title="Ver Paquetes" data-ids="${ids}">Ver</button>`}
+        <button class="btn btn-sm ${esPendiente ? 'btn-warning' : 'btn-secondary'} btn-asignar-recoleccion" title="${sinDireccion ? 'Registra una dirección antes de asignar' : (esPendiente ? 'Asignar recolección' : 'Reasignar')}" data-ids="${ids}" data-recoleccion-id="${recId}" data-direccion="${direccion}" data-cliente="${cliente}" data-contacto="${contacto}" data-telefono="${telefono}" data-observaciones="${observaciones}" ${sinDireccion ? 'disabled' : ''}>${esPendiente ? 'Asignar' : 'Reasignar'}</button>
+        <button class="btn btn-sm btn-danger btn-cancelar-recoleccion" title="Cancelar" data-ids="${ids}" data-recoleccion-id="${recId}">Cancelar</button>
+    </div>`;
 }
-
 function setupEventListeners() {
     document.getElementById('busqueda').addEventListener('input', applyFilters);
     document.getElementById('busquedaDireccionOrigen').addEventListener('input', applyFilters);
     document.getElementById('filtroEstado').addEventListener('change', applyFilters);
     document.getElementById('filtroFecha').addEventListener('change', applyFilters);
+    document.getElementById('filtroGrupo')?.addEventListener('change', applyFilters);
 
     const tablaBody = document.getElementById('tablaRecoleccionesBody');
     if (tablaBody) {
         tablaBody.addEventListener('click', manejarClickTabla);
+        tablaBody.addEventListener('change', manejarCambioGrupo);
     }
+
+    document.getElementById('btnNuevaManual')?.addEventListener('click', () => {
+        document.getElementById('formRecoleccionManual')?.reset();
+        document.getElementById('manualCantidad').value = '1';
+        document.getElementById('modalRecoleccionManual').style.display = 'flex';
+    });
+    document.getElementById('btnCerrarManual')?.addEventListener('click', cerrarModalManual);
+    document.getElementById('btnCancelarManual')?.addEventListener('click', cerrarModalManual);
+    document.getElementById('formRecoleccionManual')?.addEventListener('submit', guardarRecoleccionManual);
+    document.getElementById('btnCrearGrupo')?.addEventListener('click', crearGrupoRecoleccion);
 
     const btnCerrarAsignar = document.getElementById('btnCerrarAsignar');
     if (btnCerrarAsignar) {
@@ -352,12 +359,6 @@ function setupEventListeners() {
 }
 
 function manejarClickTabla(event) {
-    const btnDetalles = event.target.closest('.btn-ver-detalles');
-    if (btnDetalles) {
-        verDetallesPaquetes(btnDetalles.dataset.ids || '');
-        return;
-    }
-
     const btnAsignar = event.target.closest('.btn-asignar-recoleccion');
     if (btnAsignar) {
         asignarRecoleccion(
@@ -366,14 +367,42 @@ function manejarClickTabla(event) {
             btnAsignar.dataset.cliente || '',
             btnAsignar.dataset.observaciones || '',
             btnAsignar.dataset.contacto || '',
-            btnAsignar.dataset.telefono || ''
+            btnAsignar.dataset.telefono || '',
+            btnAsignar.dataset.recoleccionId || ''
         );
+        return;
+    }
+    const btnDetalles = event.target.closest('.btn-ver-detalles');
+    if (btnDetalles) {
+        verDetallesPaquetes(btnDetalles.dataset.ids || '');
         return;
     }
 
     const btnCancelar = event.target.closest('.btn-cancelar-recoleccion');
     if (btnCancelar) {
-        cancelarRecoleccion(btnCancelar.dataset.ids || '');
+        cancelarRecoleccion(btnCancelar.dataset.ids || '', btnCancelar.dataset.recoleccionId || '');
+    }
+}
+
+async function manejarCambioGrupo(event) {
+    const select = event.target.closest('.grupo-recoleccion-select');
+    if (!select) return;
+    select.disabled = true;
+    const formData = new FormData();
+    formData.append('action', 'asignar_grupo');
+    formData.append('ids_paquetes', select.dataset.ids || '');
+    formData.append('recoleccion_id', select.dataset.recoleccionId || '');
+    formData.append('grupo_id', select.value);
+    try {
+        const response = await fetch('../../controller/asignarRecoleccionesController.php', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.message || 'No se pudo guardar el grupo.');
+        loadInitialData();
+    } catch (error) {
+        alert(error.message);
+        loadInitialData();
+    } finally {
+        select.disabled = false;
     }
 }
 
@@ -424,6 +453,8 @@ async function cargarMensajerosEnModal() {
 
         if (data.success) {
             todosLosMensajeros = data.mensajeros;
+            gruposRecoleccion = Array.isArray(data.grupos) ? data.grupos : [];
+            actualizarSelectoresGrupo();
         }
     } catch (error) {
         console.error('Error cargando mensajeros:', error);
@@ -436,7 +467,7 @@ function renderRecolecciones() {
     if (!recolecciones || recolecciones.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="9" style="text-align: center; padding: 20px;">No hay recolecciones pendientes.</td>
+                <td colspan="10" style="text-align: center; padding: 20px;">No hay recolecciones pendientes.</td>
             </tr>
         `;
         return;
@@ -453,11 +484,71 @@ function updateStats(stats) {
     }
 }
 
+function actualizarSelectoresGrupo() {
+    const opciones = gruposRecoleccion.map((grupo) => `<option value="${escapeHtml(grupo.id)}">${escapeHtml(grupo.nombre)}</option>`).join('');
+    ['filtroGrupo', 'manualGrupo'].forEach((id) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const seleccionado = select.value;
+        const primera = id === 'filtroGrupo' ? 'Todos los grupos' : 'Sin grupo';
+        select.innerHTML = `<option value="">${primera}</option>${opciones}`;
+        if (Array.from(select.options).some((option) => option.value === seleccionado)) select.value = seleccionado;
+    });
+    if (document.getElementById('tablaRecoleccionesBody')) applyFilters();
+}
+
+async function crearGrupoRecoleccion() {
+    const nombre = window.prompt('Nombre del grupo (por ejemplo: Norte o Sur):');
+    if (!nombre || !nombre.trim()) return;
+    const formData = new FormData();
+    formData.append('action', 'crear_grupo');
+    formData.append('nombre', nombre.trim());
+    try {
+        const response = await fetch('../../controller/asignarRecoleccionesController.php', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.message || 'No se pudo crear el grupo.');
+        gruposRecoleccion = data.grupos || [];
+        actualizarSelectoresGrupo();
+        document.getElementById('manualGrupo').value = String(data.id);
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+function renderSelectorGrupo(rec) {
+    const seleccionado = rec.grupo_recoleccion_id ? String(rec.grupo_recoleccion_id) : '';
+    const opciones = gruposRecoleccion.map((grupo) => `<option value="${escapeHtml(grupo.id)}" ${seleccionado === String(grupo.id) ? 'selected' : ''}>${escapeHtml(grupo.nombre)}</option>`).join('');
+    return `<select class="form-control grupo-recoleccion-select" aria-label="Grupo de recolección" data-ids="${escapeHtml(rec.ids || '')}" data-recoleccion-id="${escapeHtml(rec.recoleccion_id || '')}"><option value="">Sin grupo</option>${opciones}</select>`;
+}
+
+function cerrarModalManual() {
+    document.getElementById('modalRecoleccionManual').style.display = 'none';
+}
+
+async function guardarRecoleccionManual(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    formData.append('action', 'crear_manual');
+    try {
+        const response = await fetch('../../controller/asignarRecoleccionesController.php', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.message || 'No se pudo guardar la recolección.');
+        cerrarModalManual();
+        form.reset();
+        document.getElementById('manualCantidad').value = '1';
+        await loadInitialData();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
 function applyFilters() {
     const busqueda = document.getElementById('busqueda').value.toLowerCase();
     const busquedaDireccionOrigen = document.getElementById('busquedaDireccionOrigen').value.trim().toLocaleLowerCase();
     const estado = document.getElementById('filtroEstado').value;
     const fecha = document.getElementById('filtroFecha').value;
+    const grupo = document.getElementById('filtroGrupo')?.value || '';
 
     const filtered = recolecciones.filter(rec => {
         const direccionOrigen = String(rec.direccion_origen || '').toLocaleLowerCase();
@@ -472,13 +563,14 @@ function applyFilters() {
         const coincideEstado = !estado || getEstadoFiltro(rec.estado) === estado;
         const fechaGestion = rec.fecha_gestion_recoleccion || rec.fecha_programada_recoleccion || rec.fecha_creacion;
         const coincideFecha = !fecha || String(fechaGestion || '').slice(0, 10) === fecha;
+        const coincideGrupo = !grupo || String(rec.grupo_recoleccion_id || '') === grupo;
 
-        return coincideBusqueda && coincideDireccionOrigen && coincideEstado && coincideFecha;
+        return coincideBusqueda && coincideDireccionOrigen && coincideEstado && coincideFecha && coincideGrupo;
     });
 
     const tbody = document.getElementById('tablaRecoleccionesBody');
     if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 20px;">No se encontraron resultados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 20px;">No se encontraron resultados.</td></tr>`;
     } else {
         tbody.innerHTML = buildRows(filtered);
     }
@@ -536,8 +628,10 @@ function buildRows(items) {
             <td>
                 ${escapeHtml(rec.direccion_origen || 'Sin dirección de origen; revisa la dirección principal de la tienda')}
                 <br><small>${escapeHtml(rec.remitente_nombre || 'Sin contacto')} | ${escapeHtml(rec.remitente_telefono || 'Sin telefono')}</small>
+                ${rec.descripcion_paquetes ? `<br><small>${escapeHtml(rec.descripcion_paquetes)}</small>` : ''}
             </td>
             <td>${escapeHtml(rec.cliente_nombre || '')}</td>
+            <td>${renderSelectorGrupo(rec)}</td>
             <td>${escapeHtml(rec.mensajero_nombre || '')}</td>
             <td>
                 <span class="badge estado-${escapeHtml(rec.estado || '')}">
@@ -549,7 +643,7 @@ function buildRows(items) {
                     ${escapeHtml(rec.cantidad || 0)} Paquetes
                 </span>
             </td>
-            <td><small>${escapeHtml(rec.guias ? rec.guias.substring(0, 50) + (rec.guias.length > 50 ? '...' : '') : '')}</small></td>
+            <td><small>${escapeHtml(rec.origen === 'manual' ? `Manual · ${rec.guias || ''}` : (rec.guias ? rec.guias.substring(0, 50) + (rec.guias.length > 50 ? '...' : '') : ''))}</small></td>
             <td>${escapeHtml(formatFechaCreacion(rec))}</td>
             <td>
                 ${escapeHtml(formatFechaGestion(rec))}
@@ -736,7 +830,7 @@ async function descargarRotuloActual() {
     }
 }
 
-window.asignarRecoleccion = function(ids, direccion, cliente, observaciones = '', contacto = '', telefono = '') {
+window.asignarRecoleccion = function(ids, direccion, cliente, observaciones = '', contacto = '', telefono = '', recoleccionId = '') {
     const modal = document.getElementById('modalAsignarRapido');
     if (modal) {
         const infoContainer = document.getElementById('infoRecoleccionAsignar');
@@ -755,6 +849,7 @@ window.asignarRecoleccion = function(ids, direccion, cliente, observaciones = ''
         }
 
         document.getElementById('idsPaquetesHidden').value = ids;
+        document.getElementById('recoleccionManualIdHidden').value = recoleccionId;
         document.getElementById('mensajeroIdHidden').value = '';
         document.getElementById('buscarMensajeroInput').value = '';
 
@@ -819,7 +914,8 @@ async function handleAsignarSubmit(e) {
     e.preventDefault();
 
     const formData = new FormData(e.target);
-    formData.append('action', 'asignar');
+    const recoleccionId = String(formData.get('recoleccion_id') || '').trim();
+    formData.append('action', recoleccionId ? 'asignar_manual' : 'asignar');
 
     if (!formData.get('mensajero_id')) {
         alert('Por favor seleccione un mensajero de la lista.');
@@ -846,14 +942,18 @@ async function handleAsignarSubmit(e) {
     }
 }
 
-window.cancelarRecoleccion = async function(ids) {
-    if (!confirm('Estas seguro de ocultar esta recoleccion de la vista? No se eliminara de la base de datos ni se cambiara su estado real.')) {
+window.cancelarRecoleccion = async function(ids, recoleccionId = '') {
+    const mensaje = recoleccionId
+        ? '¿Quieres cancelar esta recolección manual?'
+        : '¿Quieres ocultar esta recolección de la vista? No se eliminará de la base de datos ni cambiará su estado real.';
+    if (!confirm(mensaje)) {
         return;
     }
 
     const formData = new FormData();
-    formData.append('action', 'cancelar');
+    formData.append('action', recoleccionId ? 'cancelar_manual' : 'cancelar');
     formData.append('ids_paquetes', ids);
+    formData.append('recoleccion_id', recoleccionId);
 
     try {
         const response = await fetch('../../controller/asignarRecoleccionesController.php', {

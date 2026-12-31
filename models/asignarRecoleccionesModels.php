@@ -7,6 +7,7 @@ class AsignarRecoleccionesModel {
     public function __construct() {
         $this->conn = conexionDB();
         $this->ensureVisibilityColumns();
+        $this->ensureGroupsSchema();
     }
 
     private function columnExists(string $table, string $column): bool
@@ -39,6 +40,129 @@ class AsignarRecoleccionesModel {
         }
     }
 
+    private function ensureGroupsSchema(): void
+    {
+        try {
+            $this->conn->exec("CREATE TABLE IF NOT EXISTS grupos_recoleccion (
+                id INT PRIMARY KEY AUTO_INCREMENT,
+                nombre VARCHAR(80) NOT NULL UNIQUE,
+                fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )");
+            if (!$this->columnExists('paquetes', 'grupo_recoleccion_id')) {
+                $this->conn->exec('ALTER TABLE paquetes ADD COLUMN grupo_recoleccion_id INT NULL');
+            }
+            if (!$this->columnExists('recolecciones', 'grupo_recoleccion_id')) {
+                $this->conn->exec('ALTER TABLE recolecciones ADD COLUMN grupo_recoleccion_id INT NULL');
+            }
+            if (!$this->columnExists('recolecciones', 'cliente_nombre_manual')) {
+                $this->conn->exec('ALTER TABLE recolecciones ADD COLUMN cliente_nombre_manual VARCHAR(200) NULL');
+            }
+            $cliente = $this->conn->query("SHOW COLUMNS FROM recolecciones LIKE 'cliente_id'")->fetch(PDO::FETCH_ASSOC);
+            if ($cliente && strtoupper((string) $cliente['Null']) !== 'YES') {
+                $this->conn->exec('ALTER TABLE recolecciones MODIFY cliente_id INT NULL');
+            }
+            $estado = $this->conn->query("SHOW COLUMNS FROM recolecciones LIKE 'estado'")->fetch(PDO::FETCH_ASSOC);
+            if ($estado && strpos((string) $estado['Type'], "'pendiente'") === false) {
+                $this->conn->exec("ALTER TABLE recolecciones MODIFY estado ENUM('pendiente','asignada','en_curso','completada','cancelada') NOT NULL DEFAULT 'pendiente'");
+            }
+        } catch (Throwable $e) {
+            throw new RuntimeException('No se pudo preparar la estructura de grupos y recolecciones manuales: ' . $e->getMessage(), 0, $e);
+        }
+    }
+
+    public function getGrupos(): array
+    {
+        return $this->conn->query('SELECT id, nombre FROM grupos_recoleccion ORDER BY nombre')->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function crearGrupo(string $nombre): int
+    {
+        $nombre = trim($nombre);
+        if ($nombre === '' || mb_strlen($nombre) > 80) {
+            throw new Exception('El nombre del grupo debe tener entre 1 y 80 caracteres.');
+        }
+        $stmt = $this->conn->prepare('INSERT INTO grupos_recoleccion (nombre) VALUES (:nombre)');
+        $stmt->execute([':nombre' => $nombre]);
+        return (int) $this->conn->lastInsertId();
+    }
+
+    public function asignarGrupo(array $idsPaquetes, ?int $recoleccionId, ?int $grupoId): void
+    {
+        if ($grupoId !== null) {
+            $stmt = $this->conn->prepare('SELECT id FROM grupos_recoleccion WHERE id = :id');
+            $stmt->execute([':id' => $grupoId]);
+            if (!$stmt->fetchColumn()) throw new Exception('El grupo seleccionado ya no existe.');
+        }
+        $this->conn->beginTransaction();
+        try {
+            if ($idsPaquetes) {
+                $idsPaquetes = array_values(array_unique(array_filter(array_map('intval', $idsPaquetes), fn($id) => $id > 0)));
+                if ($idsPaquetes) {
+                    $marks = implode(',', array_fill(0, count($idsPaquetes), '?'));
+                    $stmt = $this->conn->prepare("UPDATE paquetes SET grupo_recoleccion_id = ? WHERE id IN ($marks)");
+                    $stmt->execute(array_merge([$grupoId], $idsPaquetes));
+                }
+            }
+            if ($recoleccionId) {
+                $stmt = $this->conn->prepare('UPDATE recolecciones SET grupo_recoleccion_id = :grupo WHERE id = :id');
+                $stmt->execute([':grupo' => $grupoId, ':id' => $recoleccionId]);
+                if ($stmt->rowCount() === 0) {
+                    $check = $this->conn->prepare('SELECT id FROM recolecciones WHERE id = :id');
+                    $check->execute([':id' => $recoleccionId]);
+                    if (!$check->fetchColumn()) throw new Exception('No se encontró la recolección manual.');
+                }
+            }
+            $this->conn->commit();
+        } catch (Throwable $e) {
+            if ($this->conn->inTransaction()) $this->conn->rollBack();
+            throw $e;
+        }
+    }
+
+    public function crearRecoleccionManual(array $data, int $creadaPor): int
+    {
+        foreach (['cliente', 'direccion', 'contacto', 'telefono'] as $field) {
+            if (trim((string) ($data[$field] ?? '')) === '') throw new Exception('Completa cliente, dirección, contacto y teléfono.');
+        }
+        $grupoId = !empty($data['grupo_id']) ? (int) $data['grupo_id'] : null;
+        if ($grupoId) {
+            $check = $this->conn->prepare('SELECT id FROM grupos_recoleccion WHERE id = :id');
+            $check->execute([':id' => $grupoId]);
+            if (!$check->fetchColumn()) throw new Exception('El grupo seleccionado ya no existe.');
+        }
+        $numeroOrden = 'REC-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        $stmt = $this->conn->prepare("INSERT INTO recolecciones
+            (numero_orden, cliente_id, cliente_nombre_manual, grupo_recoleccion_id, direccion_recoleccion, nombre_contacto, telefono_contacto, descripcion_paquetes, cantidad_estimada, observaciones_recoleccion, estado, creada_por)
+            VALUES (:orden, NULL, :cliente, :grupo, :direccion, :contacto, :telefono, :descripcion, :cantidad, :observaciones, 'pendiente', :creada_por)");
+        $stmt->execute([
+            ':orden' => $numeroOrden,
+            ':cliente' => trim($data['cliente']),
+            ':grupo' => $grupoId,
+            ':direccion' => trim($data['direccion']),
+            ':contacto' => trim($data['contacto']),
+            ':telefono' => trim($data['telefono']),
+            ':descripcion' => trim((string) ($data['descripcion'] ?? '')) ?: null,
+            ':cantidad' => max(1, (int) ($data['cantidad'] ?? 1)),
+            ':observaciones' => trim((string) ($data['observaciones'] ?? '')) ?: null,
+            ':creada_por' => $creadaPor
+        ]);
+        return (int) $this->conn->lastInsertId();
+    }
+
+    public function asignarRecoleccionManual(int $recoleccionId, int $mensajeroId): void
+    {
+        $stmt = $this->conn->prepare("UPDATE recolecciones SET mensajero_id = :mensajero, estado = 'asignada', fecha_asignacion = NOW() WHERE id = :id AND cliente_id IS NULL AND estado IN ('pendiente','asignada')");
+        $stmt->execute([':mensajero' => $mensajeroId, ':id' => $recoleccionId]);
+        if ($stmt->rowCount() === 0) throw new Exception('No se encontró la recolección manual pendiente.');
+    }
+
+    public function cancelarRecoleccionManual(int $recoleccionId): void
+    {
+        $stmt = $this->conn->prepare("UPDATE recolecciones SET estado = 'cancelada' WHERE id = :id AND cliente_id IS NULL AND estado <> 'completada'");
+        $stmt->execute([':id' => $recoleccionId]);
+        if ($stmt->rowCount() === 0) throw new Exception('No se encontró la recolección manual.');
+    }
+
     public function getClientes() {
         $sql = "SELECT c.id, u.nombres, u.apellidos, c.nombre_emprendimiento 
                 FROM clientes c 
@@ -56,7 +180,8 @@ class AsignarRecoleccionesModel {
 
     public function getMensajeros() {
         $sql = "SELECT m.id, CONCAT(u.nombres, ' ', u.apellidos) as nombre, u.estado,
-                       (SELECT COUNT(*) FROM paquetes p WHERE p.mensajero_id = m.id AND p.estado IN ('asignado', 'en_transito', 'en_ruta')) as tareas_activas
+                       (SELECT COUNT(*) FROM paquetes p WHERE p.mensajero_id = m.id AND p.estado IN ('asignado', 'en_transito', 'en_ruta'))
+                       + (SELECT COUNT(*) FROM recolecciones r WHERE r.mensajero_id = m.id AND r.cliente_id IS NULL AND r.estado IN ('asignada', 'en_curso')) as tareas_activas
                 FROM usuarios u 
                 JOIN mensajeros m ON u.id = m.usuario_id 
                 WHERE u.tipo_usuario = 'mensajero'
@@ -87,6 +212,9 @@ class AsignarRecoleccionesModel {
                     MAX(r.estado) as estado_recoleccion,
                     p.mensajero_id,
                     p.mensajero_recoleccion_id,
+                    p.grupo_recoleccion_id,
+                    MAX(gr.nombre) as grupo_nombre,
+                    MAX(r.id) as recoleccion_id,
                     COUNT(*) as cantidad,
                     GROUP_CONCAT(p.id) as ids,
                     GROUP_CONCAT(p.numero_guia SEPARATOR ', ') as guias,
@@ -115,6 +243,7 @@ class AsignarRecoleccionesModel {
                 LEFT JOIN mensajeros m_rec ON p.mensajero_recoleccion_id = m_rec.id
                 LEFT JOIN usuarios u_mens_rec ON m_rec.usuario_id = u_mens_rec.id
                 LEFT JOIN recolecciones r ON p.recoleccion_id = r.id
+                LEFT JOIN grupos_recoleccion gr ON gr.id = p.grupo_recoleccion_id
                 WHERE p.estado IN ('pendiente', 'asignado', 'en_transito', 'en_ruta', 'entregado')
                   AND COALESCE(p.ocultar_recoleccion_admin, 0) = 0
                   AND COALESCE(r.fecha_completada, r.fecha_asignacion, COALESCE(p.fecha_programada_recoleccion, DATE(p.fecha_creacion))) >= DATE_SUB(NOW(), INTERVAL 5 DAY)";
@@ -130,6 +259,7 @@ class AsignarRecoleccionesModel {
                            IFNULL(p.recoleccion_id, p.estado), 
                            p.mensajero_id,
                            p.mensajero_recoleccion_id,
+                           p.grupo_recoleccion_id,
                            COALESCE(p.fecha_programada_recoleccion, DATE(p.fecha_creacion)),
                            CASE
                                WHEN p.fecha_programada_recoleccion IS NOT NULL THEN 'PROGRAMADA'
@@ -147,6 +277,7 @@ class AsignarRecoleccionesModel {
 
             $row['cliente_nombre'] = $cliente;
             $row['mensajero_nombre'] = $row['mensajero_nombre'] ? $row['mensajero_nombre'] : 'Sin asignar';
+            $row['origen'] = 'paquetes';
 
             if (!empty($row['estado_recoleccion'])) {
                 $row['estado'] = $row['estado_recoleccion'];
@@ -156,6 +287,31 @@ class AsignarRecoleccionesModel {
 
             $result[] = $row;
         }
+        $manuales = $this->conn->query("SELECT r.id AS recoleccion_id, r.grupo_recoleccion_id, g.nombre AS grupo_nombre,
+                    r.direccion_recoleccion AS direccion_origen, r.nombre_contacto AS remitente_nombre,
+                    r.telefono_contacto AS remitente_telefono, r.observaciones_recoleccion,
+                    r.descripcion_paquetes,
+                    r.cantidad_estimada AS cantidad, r.numero_orden AS guias, r.fecha_creacion,
+                    DATE(r.fecha_creacion) AS fecha_gestion_recoleccion, r.estado,
+                    COALESCE(NULLIF(r.cliente_nombre_manual, ''), c.nombre_emprendimiento, CONCAT(u.nombres, ' ', u.apellidos)) AS cliente_nombre,
+                    COALESCE(CONCAT(um.nombres, ' ', um.apellidos), 'Sin asignar') AS mensajero_nombre,
+                    'manual' AS origen, 'verde' AS color_prioridad
+                FROM recolecciones r
+                LEFT JOIN grupos_recoleccion g ON g.id = r.grupo_recoleccion_id
+                LEFT JOIN clientes c ON c.id = r.cliente_id
+                LEFT JOIN usuarios u ON u.id = c.usuario_id
+                LEFT JOIN mensajeros m ON m.id = r.mensajero_id
+                LEFT JOIN usuarios um ON um.id = m.usuario_id
+                WHERE r.cliente_id IS NULL AND r.estado <> 'cancelada'
+                ORDER BY r.fecha_creacion DESC")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($manuales as &$manual) {
+            $manual['ids'] = '';
+            $manual['fecha_programada_recoleccion'] = null;
+            $manual['estado'] = $manual['estado'] === 'asignada' ? 'asignado' : $manual['estado'];
+        }
+        unset($manual);
+        $result = array_merge($result, $manuales);
+        usort($result, fn($a, $b) => strcmp((string) ($b['fecha_creacion'] ?? ''), (string) ($a['fecha_creacion'] ?? '')));
         return $result;
     }
 
@@ -169,6 +325,7 @@ class AsignarRecoleccionesModel {
 
             $sqlInfo = "SELECT
                             p.cliente_id,
+                            p.grupo_recoleccion_id,
                             COALESCE(NULLIF(TRIM(p.direccion_origen), ''), NULLIF(TRIM(c.direccion_principal), ''), '') AS direccion_origen,
                             p.remitente_nombre,
                             p.remitente_telefono,
@@ -219,6 +376,7 @@ class AsignarRecoleccionesModel {
             if ($recoleccionExistenteId) {
                 $sqlActualizar = "UPDATE recolecciones
                                   SET mensajero_id = :mensajero,
+                                      grupo_recoleccion_id = :grupo,
                                       direccion_recoleccion = :direccion,
                                       nombre_contacto = :contacto,
                                       telefono_contacto = :telefono,
@@ -230,6 +388,7 @@ class AsignarRecoleccionesModel {
                 $stmtActualizar = $this->conn->prepare($sqlActualizar);
                 $stmtActualizar->execute([
                     ':mensajero' => $mensajeroId,
+                    ':grupo' => $info['grupo_recoleccion_id'] ?: null,
                     ':direccion' => $info['direccion_origen'],
                     ':contacto' => $contacto,
                     ':telefono' => $telefonoContacto,
@@ -241,14 +400,15 @@ class AsignarRecoleccionesModel {
                 $recoleccionId = $recoleccionExistenteId;
             } else {
                 $sqlInsert = "INSERT INTO recolecciones
-                              (numero_orden, cliente_id, mensajero_id, direccion_recoleccion, nombre_contacto, telefono_contacto, cantidad_estimada, observaciones_recoleccion, estado, fecha_asignacion, creada_por)
+                              (numero_orden, cliente_id, mensajero_id, grupo_recoleccion_id, direccion_recoleccion, nombre_contacto, telefono_contacto, cantidad_estimada, observaciones_recoleccion, estado, fecha_asignacion, creada_por)
                               VALUES
-                              (:orden, :cliente, :mensajero, :direccion, :contacto, :telefono, :cantidad, :observaciones_recoleccion, 'asignada', NOW(), :creada_por)";
+                              (:orden, :cliente, :mensajero, :grupo, :direccion, :contacto, :telefono, :cantidad, :observaciones_recoleccion, 'asignada', NOW(), :creada_por)";
                 $stmtInsert = $this->conn->prepare($sqlInsert);
                 $stmtInsert->execute([
                     ':orden' => $numeroOrden,
                     ':cliente' => $info['cliente_id'],
                     ':mensajero' => $mensajeroId,
+                    ':grupo' => $info['grupo_recoleccion_id'] ?: null,
                     ':direccion' => $info['direccion_origen'],
                     ':contacto' => $contacto,
                     ':telefono' => $telefonoContacto,

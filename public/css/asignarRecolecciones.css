@@ -761,3 +761,16 @@ tbody tr:hover {
 .empty-state p {
     font-size: 1.1em;
 }
+
+.grupo-recoleccion-select {
+    min-width: 130px;
+    padding: 6px 8px;
+}
+
+#modalRecoleccionManual .form-group {
+    margin-bottom: 12px;
+}
+
+#modalRecoleccionManual .form-control {
+    font: inherit;
+}
