@@ -179,16 +179,24 @@ class AsignarRecoleccionesModel {
     }
 
     public function getClientes() {
-        $sql = "SELECT c.id, u.nombres, u.apellidos, c.nombre_emprendimiento 
+        $sql = "SELECT c.id, u.nombres, u.apellidos, c.nombre_emprendimiento,
+                       gc.grupo_recoleccion_id, g.nombre AS grupo_nombre
                 FROM clientes c 
                 JOIN usuarios u ON c.usuario_id = u.id 
+                LEFT JOIN grupos_recoleccion_clientes gc ON gc.cliente_id = c.id
+                LEFT JOIN grupos_recoleccion g ON g.id = gc.grupo_recoleccion_id
                 ORDER BY u.nombres ASC";
         $stmt = $this->conn->prepare($sql);
         $stmt->execute();
         $clientes = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $nombre = !empty($row['nombre_emprendimiento']) ? $row['nombre_emprendimiento'] : ($row['nombres'] . ' ' . $row['apellidos']);
-            $clientes[] = ['id' => $row['id'], 'nombre' => $nombre];
+            $clientes[] = [
+                'id' => $row['id'],
+                'nombre' => $nombre,
+                'grupo_recoleccion_id' => $row['grupo_recoleccion_id'],
+                'grupo_nombre' => $row['grupo_nombre']
+            ];
         }
         return $clientes;
     }

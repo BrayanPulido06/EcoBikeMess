@@ -134,6 +134,10 @@ $recolecciones = $model->listarRecolecciones([]);
             <button class="btn btn-secondary" type="button" id="btnCrearGrupo">+ Crear grupo</button>
         </div>
 
+        <div class="header-actions" style="justify-content:flex-end; margin: 0 0 16px;">
+            <button class="btn btn-secondary" type="button" id="btnGruposClientes">Grupos por cliente</button>
+        </div>
+
         <!-- Alertas -->
         <div class="alerts-section" id="alertsSection"></div>
 
@@ -319,6 +323,17 @@ $recolecciones = $model->listarRecolecciones([]);
         </div>
 
         <!-- Modal Asignación Rápida (Nuevo) -->
+        <div class="modal" id="modalGruposClientes" style="display:none;">
+            <div class="modal-content modal-large">
+                <div class="modal-header"><h2>Grupo predeterminado por cliente</h2><button class="btn-close" type="button" id="btnCerrarGruposClientes">&times;</button></div>
+                <div class="modal-body">
+                    <p>El grupo elegido se aplicarÃ¡ automÃ¡ticamente a las prÃ³ximas recolecciones de ese cliente.</p>
+                    <div class="form-group"><label for="buscarClienteGrupo">Buscar cliente</label><input class="form-control" id="buscarClienteGrupo" type="search" placeholder="Escribe el nombre de la tienda o cliente"></div>
+                    <div class="table-responsive"><table><thead><tr><th>Cliente</th><th>Grupo predeterminado</th></tr></thead><tbody id="clientesGruposBody"></tbody></table></div>
+                </div>
+            </div>
+        </div>
+
         <!-- Modal Guia de Paquete -->
         <div class="modal" id="rotuloModal" style="display: none;">
             <div class="modal-content rotulo-modal-content">

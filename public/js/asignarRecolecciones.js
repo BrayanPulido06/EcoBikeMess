@@ -2,6 +2,7 @@
 let recolecciones = [];
 let todosLosMensajeros = [];
 let gruposRecoleccion = [];
+let todosLosClientes = [];
 let paquetesDetalleActual = [];
 let currentRotuloData = null;
 
@@ -307,6 +308,14 @@ function setupEventListeners() {
     document.getElementById('btnCancelarManual')?.addEventListener('click', cerrarModalManual);
     document.getElementById('formRecoleccionManual')?.addEventListener('submit', guardarRecoleccionManual);
     document.getElementById('btnCrearGrupo')?.addEventListener('click', crearGrupoRecoleccion);
+    document.getElementById('btnGruposClientes')?.addEventListener('click', () => {
+        renderClientesGrupos();
+        document.getElementById('modalGruposClientes').style.display = 'flex';
+    });
+    document.getElementById('btnCerrarGruposClientes')?.addEventListener('click', () => {
+        document.getElementById('modalGruposClientes').style.display = 'none';
+    });
+    document.getElementById('buscarClienteGrupo')?.addEventListener('input', renderClientesGrupos);
 
     const btnCerrarAsignar = document.getElementById('btnCerrarAsignar');
     if (btnCerrarAsignar) {
@@ -454,6 +463,7 @@ async function cargarMensajerosEnModal() {
 
         if (data.success) {
             todosLosMensajeros = data.mensajeros;
+            todosLosClientes = Array.isArray(data.clientes) ? data.clientes : [];
             gruposRecoleccion = Array.isArray(data.grupos) ? data.grupos : [];
             actualizarSelectoresGrupo();
         }
@@ -496,6 +506,49 @@ function actualizarSelectoresGrupo() {
         if (Array.from(select.options).some((option) => option.value === seleccionado)) select.value = seleccionado;
     });
     if (document.getElementById('tablaRecoleccionesBody')) applyFilters();
+    renderClientesGrupos();
+}
+
+function renderClientesGrupos() {
+    const tbody = document.getElementById('clientesGruposBody');
+    if (!tbody) return;
+    const texto = String(document.getElementById('buscarClienteGrupo')?.value || '').trim().toLocaleLowerCase();
+    const clientes = todosLosClientes.filter((cliente) => String(cliente.nombre || '').toLocaleLowerCase().includes(texto));
+    if (!clientes.length) {
+        tbody.innerHTML = '<tr><td colspan="2">No se encontraron clientes.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = clientes.map((cliente) => {
+        const opciones = gruposRecoleccion.map((grupo) => `<option value="${escapeHtml(grupo.id)}" ${String(cliente.grupo_recoleccion_id || '') === String(grupo.id) ? 'selected' : ''}>${escapeHtml(grupo.nombre)}</option>`).join('');
+        return `<tr><td>${escapeHtml(cliente.nombre)}</td><td><select class="form-control grupo-cliente-select" data-cliente-id="${escapeHtml(cliente.id)}"><option value="">Sin grupo predeterminado</option>${opciones}</select></td></tr>`;
+    }).join('');
+    tbody.onchange = guardarGrupoCliente;
+}
+
+async function guardarGrupoCliente(event) {
+    const select = event.target.closest('.grupo-cliente-select');
+    if (!select) return;
+    select.disabled = true;
+    const formData = new FormData();
+    formData.append('action', 'asignar_grupo');
+    formData.append('cliente_id', select.dataset.clienteId || '');
+    formData.append('grupo_id', select.value);
+    try {
+        const response = await fetch('../../controller/asignarRecoleccionesController.php', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!data.success) throw new Error(data.message || 'No se pudo guardar el grupo del cliente.');
+        const cliente = todosLosClientes.find((item) => String(item.id) === String(select.dataset.clienteId));
+        if (cliente) {
+            cliente.grupo_recoleccion_id = select.value || null;
+            cliente.grupo_nombre = gruposRecoleccion.find((grupo) => String(grupo.id) === select.value)?.nombre || null;
+        }
+        renderClientesGrupos();
+        await loadInitialData();
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        select.disabled = false;
+    }
 }
 
 async function crearGrupoRecoleccion() {
